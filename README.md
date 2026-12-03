@@ -1,108 +1,67 @@
-# Obsidian Sample Plugin
+# Pomo Tasks
 
-This is a sample plugin for Obsidian (https://obsidian.md).
+A Pomodoro countdown timer panel for [Obsidian](https://obsidian.md) built around your vault tasks, with a circular or digital progress display and a macOS menu bar indicator.
 
-This project uses TypeScript to provide type checking and documentation.
-The repo depends on the latest plugin API (obsidian.d.ts) in TypeScript Definition format, which contains TSDoc comments describing what it does.
+## Features
 
-This sample plugin demonstrates some of the basic functionality the plugin API can do.
+- **Digital or circular timer**: Switch between a large digital clock with a fill-up progress bar and an SVG dial with 60 tick marks and a fill-up ring.
+- **Vault task selector**: Automatically lists open checklist tasks and active `#task` notes from your vault in a clean dropdown, with an optional tag or keyword filter (for example `#task` or `#now`).
+- **Automatic focus and break cycles**: Runs wall-clock accurate focus and break countdowns with optional chimes on completion.
+- **macOS menu bar indicator**: Optionally displays a red timer icon (focus) or green pause icon (break) with the live countdown and quick controls in the macOS menu bar.
+- **Status bar & mode tabs toggles**: Show or hide the Obsidian bottom status bar countdown and the **Focus** / **Break** mode tabs above the timer.
+- **Inline & plugin settings**: Configure everything right inside the panel via the gear button or in **Settings → Pomo Tasks**.
 
-- Adds a ribbon icon, which shows a Notice when clicked.
-- Adds a command "Open modal (simple)" which opens a Modal.
-- Adds a plugin setting tab to the settings page.
-- Registers a global click event and outputs a Notice on click.
-- Registers a global interval which logs 'setInterval' to the console.
+## Screenshots
+![Main Panel](screenshots/panel-demo.png)
+<sub>*Main Panel*</sub>
+![Break Mode](screenshots/break-mode.png)
+<sub>*Break Mode*</sub>
+![Settings](screenshots/settings.png)
+<sub>*Settings*</sub>
+![Obsidian status bar](screenshots/obsidian-status-bar.png)
+<sub>*Obsidian status bar*</sub>
+![MacOs menu bar - focus mode](screenshots/mac-menu-bar-focus.png)
+<sub>*MacOs menu bar - focus mode*</sub>
+![MacOs menu bar - break mode](screenshots/mac-menu-bar-break.png)
+<sub>*MacOs menu bar - break mode*</sub>
 
-## First time developing plugins?
+## Installation
 
-Quick starting guide for new plugin devs:
+### Using BRAT
 
-- Check if [someone already developed a plugin for what you want](https://obsidian.md/plugins)! There might be an existing plugin similar enough that you can partner up with.
-- Make a copy of this repo as a template with the "Use this template" button (login to GitHub if you don't see it).
-- Clone your repo to a local development folder. For convenience, you can place this folder in your `.obsidian/plugins/your-plugin-name` folder.
-- Install NodeJS, then run `npm i` in the command line under your repo folder.
-- Run `npm run dev` to compile your plugin from `src/main.ts` to `main.js`.
-- Make changes to `src/main.ts` (or create new `.ts` files). Those changes should be automatically compiled into `main.js`.
-- Reload Obsidian to load the new version of your plugin.
-- Enable plugin in settings window.
-- For updates to the Obsidian API run `npm update` in the command line under your repo folder.
+1. Install the [BRAT](https://github.com/TfTHacker/obsidian42-brat) community plugin in Obsidian.
+2. Open **Settings → BRAT → Add Beta plugin**.
+3. Enter `https://github.com/kgathuru/pomo-tasks` and select **Add Plugin**.
+4. Enable **Pomo Tasks** in **Settings → Community plugins**.
 
-## Releasing new releases
+### Manual installation
 
-- Update your `manifest.json` with your new version number, such as `1.0.1`, and the minimum Obsidian version required for your latest release.
-- Update your `versions.json` file with `"new-plugin-version": "minimum-obsidian-version"` so older versions of Obsidian can download an older version of your plugin that's compatible.
-- Create new GitHub release using your new version number as the "Tag version". Use the exact version number, don't include a prefix `v`. See here for an example: https://github.com/obsidianmd/obsidian-sample-plugin/releases
-- Upload the files `manifest.json`, `main.js`, `styles.css` as binary attachments. Note: The manifest.json file must be in two places, first the root path of your repository and also in the release.
-- Publish the release.
+1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/kgathuru/pomo-tasks/releases).
+2. Copy them into `<YourVault>/.obsidian/plugins/pomo-tasks/`.
+3. Reload Obsidian and enable **Pomo Tasks** in **Settings → Community plugins**.
 
-> You can simplify the version bump process by running `npm version patch`, `npm version minor` or `npm version major` after updating `minAppVersion` manually in `manifest.json`.
-> The command will bump version in `manifest.json` and `package.json`, and add the entry for the new version to `versions.json`
+### Community plugins
 
-## Adding your plugin to the community plugin list
+Once approved in `obsidian-releases`, install directly from **Settings → Community plugins → Browse** by searching for **Pomo Tasks**.
 
-- Check the [plugin guidelines](https://docs.obsidian.md/Plugins/Releasing/Plugin+guidelines).
-- Publish an initial version.
-- Make sure you have a `README.md` file in the root of your repo.
-- Make a pull request at https://github.com/obsidianmd/obsidian-releases to add your plugin.
+## Settings
 
-## How to use
+| Setting | Description | Default |
+| --- | --- | --- |
+| **Show in macOS system menu bar** | Show the countdown and focus/break icon in the macOS menu bar | Enabled |
+| **Show in status bar** | Show the countdown in Obsidian's bottom status bar | Enabled |
+| **Show mode tabs** | Display the **Focus** and **Break** mode tabs above the timer | Enabled |
+| **Enable sounds** | Play a Web Audio chime when focus or break finishes | Enabled |
+| **Timer style** | Choose between `Digital` and `Circular` | `Digital` |
+| **Task filter** | Space- or comma-separated tags/keywords to filter vault tasks (blank for all open tasks) | `#task` |
+| **Focus period length (minutes)** | Focus session duration (`1–240`) | `25` |
+| **Break period length (minutes)** | Break duration (`1–240`) | `5` |
 
-- Clone this repo.
-- Make sure your NodeJS is at least v18 (`node --version`).
-- `npm i` to install dependencies.
-- `npm run dev` to start compilation in watch mode.
+## Development
 
-## Manually installing the plugin
-
-- Copy over `main.js`, `styles.css`, `manifest.json` to your vault `VaultFolder/.obsidian/plugins/your-plugin-id/`.
-
-## Improve code quality with eslint
-
-- [ESLint](https://eslint.org/) is a tool that analyzes your code to quickly find problems. You can run ESLint against your plugin to find common bugs and ways to improve your code.
-- This project already has eslint preconfigured, you can invoke a check by running`npm run lint`
-- Together with a custom eslint [plugin](https://github.com/obsidianmd/eslint-plugin) for Obsidan specific code guidelines.
-- A GitHub action is preconfigured to automatically lint every commit on all branches.
-
-## Document your code with TSDoc
-
-- The sample code documents its classes, functions and settings with [TSDoc](https://tsdoc.org/) comments (`/** ... */`).
-- Your editor shows these comments when you hover over a name or pick it from autocomplete, the same way it shows the documentation in `obsidian.d.ts`.
-- You can document your own code the same way if you like. It is optional, and most helpful where a name alone does not explain what something does.
-
-## Funding URL
-
-You can include funding URLs where people who use your plugin can financially support it.
-
-The simple way is to set the `fundingUrl` field to your link in your `manifest.json` file:
-
-```json
-{
-	"fundingUrl": "https://buymeacoffee.com"
-}
+```bash
+npm install
+npm run dev     # watch mode (builds main.js)
+npm run build   # type-check + production bundle
+npm run lint    # ESLint + eslint-plugin-obsidianmd
 ```
-
-If you have multiple URLs, you can also do:
-
-```json
-{
-	"fundingUrl": {
-		"Buy Me a Coffee": "https://buymeacoffee.com",
-		"GitHub Sponsor": "https://github.com/sponsors",
-		"Patreon": "https://www.patreon.com/"
-	}
-}
-```
-
-## API Documentation
-
-See https://docs.obsidian.md
-
-## Contributing to this sample plugin
-
-Only collaborators can open pull requests in this repository. To propose a change:
-
-1. Fork the repository and commit the change on a branch in your fork.
-2. [Open an issue](https://github.com/obsidianmd/obsidian-sample-plugin/issues/new) that explains the change and why it is needed, and links your branch or commit.
-3. A maintainer reviews the proposal and, if it is accepted, lands the change.
-
-If you created your plugin from this template, remove this section from your README.

@@ -1,134 +1,475 @@
-import {
-	Editor,
-	MarkdownView,
-	MarkdownFileInfo,
-	Modal,
-	Notice,
-	Plugin,
-} from 'obsidian';
+import { Notice, Plugin, TFile } from "obsidian";
+import { PomoTasksSettingTab } from "./settings";
+import { TrayController } from "./tray";
 import {
 	DEFAULT_SETTINGS,
-	MyPluginSettings,
-	SampleSettingTab,
-} from './settings';
+	PomoMode,
+	PomoTaskItem,
+	PomoTasksSettings,
+	VIEW_TYPE_POMO_TASKS,
+} from "./types";
+import {
+	clampMinutes,
+	cleanTaskTitle,
+	extractFrontmatterTags,
+	formatTime,
+	matchesFilter,
+	normalizeFilterTokens,
+	playChime,
+	todayIsoLocal,
+} from "./utils";
+import { PomoTasksView } from "./view";
 
-// Remember to rename these classes and interfaces!
+export default class PomoTasksPlugin extends Plugin {
+	settings!: PomoTasksSettings;
+	mode: PomoMode = "focus";
+	running = false;
+	totalMs = 25 * 60 * 1000;
+	remainingMs = 25 * 60 * 1000;
+	endTime = 0;
+	completedCount = 0;
+	tasks: PomoTaskItem[] = [];
 
-/**
- * The plugin's entry point. Obsidian creates one instance of this class
- * when the plugin is enabled and calls {@link MyPlugin.onload}.
- */
-export default class MyPlugin extends Plugin {
-	/** The current settings, loaded in {@link MyPlugin.onload}. */
-	settings!: MyPluginSettings;
+	private views = new Set<PomoTasksView>();
+	private tickIntervalId: number | null = null;
+	private refreshDebounceId: number | null = null;
+	private statusBarEl: HTMLElement | null = null;
+	private trayController!: TrayController;
 
-	/**
-	 * Called when the plugin is enabled. Register commands, views and
-	 * event handlers here, so Obsidian can remove them when the plugin
-	 * is disabled.
-	 */
-	async onload() {
+	async onload(): Promise<void> {
 		await this.loadSettings();
 
-		// This creates an icon in the left ribbon.
-		this.addRibbonIcon('dice', 'Sample', (_evt: MouseEvent) => {
-			// Called when the user clicks the icon.
-			new Notice('This is a notice!');
+		this.mode = "focus";
+		this.running = false;
+		this.totalMs = this.settings.focusMinutes * 60 * 1000;
+		this.remainingMs = this.totalMs;
+		this.endTime = 0;
+		this.completedCount = 0;
+		this.tasks = [];
+
+		this.trayController = new TrayController({
+			getMode: () => this.mode,
+			isRunning: () => this.running,
+			getRemainingMs: () => this.remainingMs,
+			getSelectedTask: () => this.getSelectedTask(),
+			onToggleStartPause: () => this.toggleStartPause(),
+			onSkipPhase: () => this.skipPhase(),
+			onReset: () => this.reset(),
+			onOpenPanel: () => {
+				void this.activateView();
+			},
 		});
 
-		// This adds a status bar item to the bottom of the app. Does not work on mobile apps.
-		const statusBarItemEl = this.addStatusBarItem();
-		statusBarItemEl.setText('Status bar text');
+		this.registerView(VIEW_TYPE_POMO_TASKS, (leaf) => {
+			return new PomoTasksView(leaf, this);
+		});
 
-		// This adds a simple command that can be triggered anywhere
+		this.addSettingTab(new PomoTasksSettingTab(this.app, this));
+
+		this.addRibbonIcon("timer", "Open pomo tasks", () => {
+			void this.activateView();
+		});
+
+		this.statusBarEl = this.addStatusBarItem();
+		this.statusBarEl.addClass("mod-clickable");
+		this.statusBarEl.addEventListener("click", () => {
+			void this.activateView();
+		});
+
 		this.addCommand({
-			id: 'open-modal-simple',
-			name: 'Open modal (simple)',
+			id: "open-panel",
+			name: "Open timer panel",
 			callback: () => {
-				new SampleModal(this.app).open();
+				void this.activateView();
 			},
 		});
-		// This adds an editor command that can perform some operation on the current editor instance
 		this.addCommand({
-			id: 'replace-selected',
-			name: 'Replace selected content',
-			editorCallback: (
-				editor: Editor,
-				_ctx: MarkdownView | MarkdownFileInfo,
-			) => {
-				editor.replaceSelection('Sample editor command');
-			},
+			id: "toggle-timer",
+			name: "Start or pause timer",
+			callback: () => this.toggleStartPause(),
 		});
-		// This adds a complex command that can check whether the current state of the app allows execution of the command
 		this.addCommand({
-			id: 'open-modal-complex',
-			name: 'Open modal (complex)',
-			checkCallback: (checking: boolean) => {
-				// Conditions to check
-				const markdownView =
-					this.app.workspace.getActiveViewOfType(MarkdownView);
-				if (markdownView) {
-					// If checking is true, we're simply "checking" if the command can be run.
-					// If checking is false, then we want to actually perform the operation.
-					if (!checking) {
-						new SampleModal(this.app).open();
-					}
-
-					// This command will only show up in Command Palette when the check function returns true
-					return true;
-				}
-				return false;
-			},
+			id: "reset-timer",
+			name: "Reset timer",
+			callback: () => this.reset(),
+		});
+		this.addCommand({
+			id: "skip-phase",
+			name: "Skip to next phase",
+			callback: () => this.skipPhase(),
 		});
 
-		// This adds a settings tab so the user can configure various aspects of the plugin
-		this.addSettingTab(new SampleSettingTab(this.app, this));
+		const scheduleTaskReload = (): void => {
+			if (this.refreshDebounceId !== null) {
+				window.clearTimeout(this.refreshDebounceId);
+			}
+			this.refreshDebounceId = window.setTimeout(() => {
+				void (async () => {
+					await this.loadTasks();
+					this.refreshViews();
+					this.trayController.update(this.settings.showInSystemMenu);
+				})();
+			}, 500);
+		};
 
-		// If the plugin hooks up any global DOM events (on parts of the app that doesn't belong to this plugin)
-		// Using this function will automatically remove the event listener when this plugin is disabled.
-		this.registerDomEvent(activeDocument, 'click', (_evt: MouseEvent) => {
-			new Notice('Click');
+		this.registerEvent(this.app.vault.on("modify", scheduleTaskReload));
+		this.registerEvent(this.app.vault.on("create", scheduleTaskReload));
+		this.registerEvent(this.app.vault.on("delete", scheduleTaskReload));
+		this.registerEvent(this.app.vault.on("rename", scheduleTaskReload));
+
+		this.app.workspace.onLayoutReady(() => {
+			void (async () => {
+				await this.loadTasks();
+				this.refreshViews();
+				this.updateIndicators();
+			})();
 		});
 
-		// When registering intervals, this function will automatically clear the interval when the plugin is disabled.
-		this.registerInterval(
-			window.setInterval(() => console.log('setInterval'), 5 * 60 * 1000),
-		);
+		this.syncSystemMenuVisibility();
+		this.updateIndicators();
 	}
 
-	/**
-	 * Called when the plugin is disabled. Anything registered with the
-	 * `register*` helpers is cleaned up automatically.
-	 */
-	onunload() {}
-
-	/**
-	 * Loads the saved settings, filling in a default for every value that
-	 * has not been saved yet.
-	 */
-	async loadSettings() {
-		this.settings = Object.assign(
-			{},
-			DEFAULT_SETTINGS,
-			(await this.loadData()) as Partial<MyPluginSettings>,
-		);
+	onunload(): void {
+		this.clearTick();
+		if (this.refreshDebounceId !== null) {
+			window.clearTimeout(this.refreshDebounceId);
+			this.refreshDebounceId = null;
+		}
+		this.trayController.destroy();
 	}
 
-	/** Saves the current settings to the plugin's `data.json`. */
-	async saveSettings() {
+	async loadSettings(): Promise<void> {
+		const saved = (await this.loadData()) as Partial<PomoTasksSettings> | null;
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
+		this.settings.focusMinutes = clampMinutes(this.settings.focusMinutes, 25);
+		this.settings.breakMinutes = clampMinutes(this.settings.breakMinutes, 5);
+		if (typeof this.settings.taskFilter !== "string") {
+			this.settings.taskFilter = "#task";
+		}
+		if (this.settings.timerStyle !== "circular") {
+			this.settings.timerStyle = "digital";
+		}
+		this.settings.showModeTabs = this.settings.showModeTabs !== false;
+	}
+
+	async saveSettings(): Promise<void> {
 		await this.saveData(this.settings);
 	}
-}
 
-/** A modal that shows a short message, opened by the sample commands. */
-class SampleModal extends Modal {
-	onOpen() {
-		const { contentEl } = this;
-		contentEl.setText('Woah!');
+	registerViewInstance(view: PomoTasksView): void {
+		this.views.add(view);
 	}
 
-	onClose() {
-		const { contentEl } = this;
-		contentEl.empty();
+	unregisterViewInstance(view: PomoTasksView): void {
+		this.views.delete(view);
+	}
+
+	refreshViews(): void {
+		this.views.forEach((v) => v.render());
+	}
+
+	refreshCountdowns(): void {
+		this.views.forEach((v) => v.updateCountdownOnly());
+	}
+
+	async activateView(): Promise<void> {
+		const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_POMO_TASKS);
+		let leaf = leaves[0] ?? null;
+		if (!leaf) {
+			leaf = this.app.workspace.getRightLeaf(false);
+			if (leaf) {
+				await leaf.setViewState({
+					type: VIEW_TYPE_POMO_TASKS,
+					active: true,
+				});
+			}
+		}
+		if (leaf) {
+			await this.app.workspace.revealLeaf(leaf);
+		}
+	}
+
+	getPhaseDurationMs(mode: PomoMode): number {
+		const mins =
+			mode === "break"
+				? this.settings.breakMinutes
+				: this.settings.focusMinutes;
+		return clampMinutes(mins, mode === "break" ? 5 : 25) * 60 * 1000;
+	}
+
+	applyDurationChange(changedMode: PomoMode): void {
+		if (this.mode !== changedMode || this.running) return;
+		this.totalMs = this.getPhaseDurationMs(this.mode);
+		this.remainingMs = this.totalMs;
+		this.updateIndicators();
+	}
+
+	clearTick(): void {
+		if (this.tickIntervalId !== null) {
+			window.clearInterval(this.tickIntervalId);
+			this.tickIntervalId = null;
+		}
+	}
+
+	start(): void {
+		if (this.running) return;
+		if (this.remainingMs <= 0) {
+			this.remainingMs = this.getPhaseDurationMs(this.mode);
+		}
+		this.totalMs = this.getPhaseDurationMs(this.mode);
+		this.endTime = Date.now() + this.remainingMs;
+		this.running = true;
+		this.clearTick();
+		this.tickIntervalId = this.registerInterval(
+			window.setInterval(() => this.tick(), 250),
+		);
+		this.refreshCountdowns();
+		this.updateIndicators();
+		this.trayController.rebuildMenu(this.settings.showInSystemMenu);
+	}
+
+	pause(): void {
+		if (!this.running) return;
+		this.remainingMs = Math.max(0, this.endTime - Date.now());
+		this.running = false;
+		this.clearTick();
+		this.refreshCountdowns();
+		this.updateIndicators();
+		this.trayController.rebuildMenu(this.settings.showInSystemMenu);
+	}
+
+	toggleStartPause(): void {
+		if (this.running) this.pause();
+		else this.start();
+	}
+
+	reset(): void {
+		this.pause();
+		this.totalMs = this.getPhaseDurationMs(this.mode);
+		this.remainingMs = this.totalMs;
+		this.refreshCountdowns();
+		this.updateIndicators();
+		this.trayController.rebuildMenu(this.settings.showInSystemMenu);
+	}
+
+	switchMode(targetMode: PomoMode, autoStart: boolean): void {
+		this.pause();
+		this.mode = targetMode === "break" ? "break" : "focus";
+		this.totalMs = this.getPhaseDurationMs(this.mode);
+		this.remainingMs = this.totalMs;
+		this.trayController.resetModeCache();
+		if (autoStart) {
+			this.start();
+		}
+		this.refreshViews();
+		this.updateIndicators();
+		this.trayController.rebuildMenu(this.settings.showInSystemMenu);
+	}
+
+	skipPhase(): void {
+		const nextMode: PomoMode = this.mode === "focus" ? "break" : "focus";
+		this.switchMode(nextMode, nextMode === "break");
+	}
+
+	tick(nowOverride?: number): void {
+		if (!this.running) return;
+		const now = typeof nowOverride === "number" ? nowOverride : Date.now();
+		this.remainingMs = Math.max(0, this.endTime - now);
+		if (this.remainingMs <= 0) {
+			this.handlePhaseComplete();
+			return;
+		}
+		this.refreshCountdowns();
+		this.updateIndicators();
+	}
+
+	handlePhaseComplete(): void {
+		const finishedMode = this.mode;
+		this.running = false;
+		this.clearTick();
+		this.remainingMs = 0;
+		if (this.settings.enableSounds) {
+			playChime();
+		}
+
+		if (finishedMode === "focus") {
+			this.completedCount += 1;
+			new Notice("Focus complete! Starting break...");
+			this.switchMode("break", true);
+		} else {
+			new Notice("Break finished! Ready to focus.");
+			this.switchMode("focus", false);
+		}
+	}
+
+	getSelectedTask(): PomoTaskItem | null {
+		const id = this.settings.selectedTaskId;
+		if (!id) return null;
+		for (const task of this.tasks) {
+			if (task.id === id) return task;
+		}
+		return null;
+	}
+
+	async selectTask(taskId: string): Promise<void> {
+		this.settings.selectedTaskId = taskId || "";
+		await this.saveSettings();
+		this.updateIndicators();
+		this.trayController.rebuildMenu(this.settings.showInSystemMenu);
+	}
+
+	async loadTasks(): Promise<PomoTaskItem[]> {
+		const files = this.app.vault.getMarkdownFiles();
+		const tokens = normalizeFilterTokens(this.settings.taskFilter);
+		const results: PomoTaskItem[] = [];
+
+		for (const file of files) {
+			const cache = this.app.metadataCache.getFileCache(file);
+			const fm = cache?.frontmatter;
+			const fmTags = extractFrontmatterTags(fm);
+			const content = await this.app.vault.cachedRead(file);
+			const lines = content.split(/\r?\n/);
+			let inCode = false;
+			let hasOpenCheckbox = false;
+
+			for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+				const line = lines[lineIdx];
+				if (line === undefined) continue;
+				if (/^\s*```/.test(line)) {
+					inCode = !inCode;
+					continue;
+				}
+				if (inCode) continue;
+
+				const match = line.match(/^\s*[-*+]\s+\[ \]\s+(.+)$/);
+				const captured = match?.[1];
+				if (!captured) continue;
+				hasOpenCheckbox = true;
+
+				const rawText = captured.trim();
+				if (!matchesFilter(tokens, rawText, fmTags, "")) continue;
+
+				const label = cleanTaskTitle(rawText) || rawText;
+				results.push({
+					id: "cb:" + file.path + ":" + lineIdx,
+					kind: "checkbox",
+					path: file.path,
+					fileName: file.basename,
+					line: lineIdx,
+					text: rawText,
+					displayLabel: label + " (" + file.basename + ")",
+				});
+			}
+
+			// Include active frontmatter task notes (e.g. tags: [task]) that aren't done/archived
+			if (!hasOpenCheckbox && fm) {
+				const isCompletedNote = fm["completed"] === true;
+				const statusVal: unknown = fm["status"];
+				const noteStatus =
+					typeof statusVal === "string" || typeof statusVal === "number"
+						? String(statusVal).toLowerCase()
+						: "";
+				const isDoneOrArchivedNote =
+					noteStatus === "done" || noteStatus === "archived";
+				const hasTaskTag = fmTags.includes("task");
+
+				if (!isCompletedNote && !isDoneOrArchivedNote && hasTaskTag) {
+					const noteMatches =
+						tokens.length === 0 ||
+						matchesFilter(tokens, file.basename, fmTags, noteStatus);
+					if (noteMatches) {
+						results.push({
+							id: "note:" + file.path,
+							kind: "note",
+							path: file.path,
+							fileName: file.basename,
+							line: -1,
+							text: file.basename,
+							displayLabel: file.basename,
+						});
+					}
+				}
+			}
+		}
+
+		results.sort((a, b) => a.displayLabel.localeCompare(b.displayLabel));
+
+		this.tasks = results;
+		if (this.settings.selectedTaskId && !this.getSelectedTask()) {
+			this.settings.selectedTaskId = "";
+			await this.saveSettings();
+		}
+		return results;
+	}
+
+	async markSelectedTaskDone(task: PomoTaskItem): Promise<void> {
+		if (task.kind !== "checkbox") return;
+		const file = this.app.vault.getAbstractFileByPath(task.path);
+		if (!(file instanceof TFile)) return;
+
+		await this.app.vault.process(file, (content) => {
+			const newline = content.includes("\r\n") ? "\r\n" : "\n";
+			const lines = content.split(/\r?\n/);
+			let idx = -1;
+			const lineAtIndex = lines[task.line];
+			if (
+				task.line >= 0 &&
+				lineAtIndex !== undefined &&
+				/^\s*[-*+]\s+\[ \]\s+/.test(lineAtIndex)
+			) {
+				idx = task.line;
+			} else {
+				idx = lines.findIndex((line) => {
+					const match = line.match(/^\s*[-*+]\s+\[ \]\s+(.+)$/);
+					return Boolean(match?.[1] && match[1].trim() === task.text);
+				});
+			}
+
+			const targetLine = idx !== -1 ? lines[idx] : undefined;
+			if (targetLine === undefined) return content;
+
+			lines[idx] =
+				targetLine
+					.replace(/^(\s*[-*+]\s+\[) (\])/, "$1x$2")
+					.replace(/(^|\s)✅\s*\d{4}-\d{2}-\d{2}\b/g, "$1")
+					.replace(/\s{2,}/g, " ")
+					.trimEnd() +
+				" ✅ " +
+				todayIsoLocal();
+			return lines.join(newline);
+		});
+
+		await this.loadTasks();
+		this.refreshViews();
+		this.updateIndicators();
+		this.trayController.rebuildMenu(this.settings.showInSystemMenu);
+	}
+
+	syncSystemMenuVisibility(): void {
+		this.trayController.syncVisibility(this.settings.showInSystemMenu);
+	}
+
+	updateIndicators(): void {
+		const timeStr = formatTime(this.remainingMs);
+		const prefix = this.mode === "break" ? "⏸️ " : "⏱️ ";
+		if (this.statusBarEl) {
+			this.statusBarEl.toggleClass(
+				"pomo-tasks-hidden",
+				!this.settings.showInStatusBar,
+			);
+			if (!this.settings.showInStatusBar) {
+				this.statusBarEl.setText("");
+			} else {
+				const selected = this.getSelectedTask();
+				this.statusBarEl.setText(
+					prefix +
+					timeStr +
+					(selected
+						? " · " + cleanTaskTitle(selected.text).slice(0, 22)
+						: ""),
+				);
+			}
+		}
+		this.trayController.update(this.settings.showInSystemMenu);
 	}
 }

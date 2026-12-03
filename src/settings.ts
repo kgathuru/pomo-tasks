@@ -1,42 +1,138 @@
-import { App, PluginSettingTab, Setting } from 'obsidian';
-import MyPlugin from './main';
+import { App, PluginSettingTab, Setting } from "obsidian";
+import type PomoTasksPlugin from "./main";
+import { clampMinutes } from "./utils";
 
-/** The settings this plugin saves. */
-export interface MyPluginSettings {
-	/** An example text setting. */
-	mySetting: string;
-}
+export class PomoTasksSettingTab extends PluginSettingTab {
+	private plugin: PomoTasksPlugin;
 
-/** The value of each setting until the user changes it. */
-export const DEFAULT_SETTINGS: MyPluginSettings = {
-	mySetting: 'default',
-};
-
-/** The plugin's tab in the Obsidian settings window. */
-export class SampleSettingTab extends PluginSettingTab {
-	plugin: MyPlugin;
-
-	constructor(app: App, plugin: MyPlugin) {
+	constructor(app: App, plugin: PomoTasksPlugin) {
 		super(app, plugin);
 		this.plugin = plugin;
 	}
 
-	/** Builds the tab's content each time the user opens it. */
 	display(): void {
 		const { containerEl } = this;
-
 		containerEl.empty();
 
 		new Setting(containerEl)
-			.setName('Settings #1')
-			.setDesc("It's a secret")
+			.setName("Show in macOS system menu bar")
+			.setDesc(
+				"On macOS, show the countdown and focus/break icon in the top menu bar.",
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.showInSystemMenu)
+					.onChange(async (value) => {
+						this.plugin.settings.showInSystemMenu = value;
+						await this.plugin.saveSettings();
+						this.plugin.syncSystemMenuVisibility();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName("Show in status bar")
+			.setDesc("Display the countdown in Obsidian's bottom status bar.")
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.showInStatusBar)
+					.onChange(async (value) => {
+						this.plugin.settings.showInStatusBar = value;
+						await this.plugin.saveSettings();
+						this.plugin.updateIndicators();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName("Show mode tabs")
+			.setDesc("Display the focus and break mode tabs above the timer.")
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.showModeTabs)
+					.onChange(async (value) => {
+						this.plugin.settings.showModeTabs = value;
+						await this.plugin.saveSettings();
+						this.plugin.refreshViews();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName("Enable sounds")
+			.setDesc("Play a chime when a focus or break timer finishes.")
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.enableSounds)
+					.onChange(async (value) => {
+						this.plugin.settings.enableSounds = value;
+						await this.plugin.saveSettings();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName("Timer style")
+			.setDesc(
+				"Choose between the digital progress bar or circular dial with tick marks.",
+			)
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOption("digital", "Digital")
+					.addOption("circular", "Circular")
+					.setValue(this.plugin.settings.timerStyle || "digital")
+					.onChange(async (value) => {
+						this.plugin.settings.timerStyle =
+							value === "circular" ? "circular" : "digital";
+						await this.plugin.saveSettings();
+						this.plugin.refreshViews();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName("Task filter")
+			.setDesc(
+				"Optional tag or keyword filter (for example #task or #now). Leave blank to list all open tasks.",
+			)
 			.addText((text) =>
 				text
-					.setPlaceholder('Enter your secret')
-					.setValue(this.plugin.settings.mySetting)
+					.setPlaceholder("Example: #task")
+					.setValue(this.plugin.settings.taskFilter)
 					.onChange(async (value) => {
-						this.plugin.settings.mySetting = value;
+						this.plugin.settings.taskFilter = value.trim();
 						await this.plugin.saveSettings();
+						await this.plugin.loadTasks();
+						this.plugin.refreshViews();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName("Focus period length (minutes)")
+			.setDesc("Duration of each pomodoro focus session (default: 25).")
+			.addText((text) =>
+				text
+					.setPlaceholder("25")
+					.setValue(String(this.plugin.settings.focusMinutes))
+					.onChange(async (value) => {
+						const parsed = Number(value);
+						if (!Number.isFinite(parsed) || parsed <= 0) return;
+						this.plugin.settings.focusMinutes = clampMinutes(parsed, 25);
+						await this.plugin.saveSettings();
+						this.plugin.applyDurationChange("focus");
+						this.plugin.refreshViews();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName("Break period length (minutes)")
+			.setDesc("Duration of each break period (default: 5).")
+			.addText((text) =>
+				text
+					.setPlaceholder("5")
+					.setValue(String(this.plugin.settings.breakMinutes))
+					.onChange(async (value) => {
+						const parsed = Number(value);
+						if (!Number.isFinite(parsed) || parsed <= 0) return;
+						this.plugin.settings.breakMinutes = clampMinutes(parsed, 5);
+						await this.plugin.saveSettings();
+						this.plugin.applyDurationChange("break");
+						this.plugin.refreshViews();
 					}),
 			);
 	}

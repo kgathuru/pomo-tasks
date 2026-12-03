@@ -1,0 +1,127 @@
+import { FrontMatterCache } from "obsidian";
+
+export function clampMinutes(value: unknown, fallback: number): number {
+	const num = Number(value);
+	if (!Number.isFinite(num) || num <= 0) return fallback;
+	return Math.max(1, Math.min(240, Math.round(num)));
+}
+
+export function formatTime(ms: number): string {
+	const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+	const mins = Math.floor(totalSeconds / 60);
+	const secs = totalSeconds % 60;
+	return String(mins).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
+}
+
+export function todayIsoLocal(): string {
+	const now = new Date();
+	return (
+		now.getFullYear() +
+		"-" +
+		String(now.getMonth() + 1).padStart(2, "0") +
+		"-" +
+		String(now.getDate()).padStart(2, "0")
+	);
+}
+
+export function normalizeFilterTokens(filterText: string | undefined): string[] {
+	return String(filterText ?? "")
+		.split(/[\s,]+/)
+		.map((token) => token.trim().toLowerCase())
+		.filter(Boolean);
+}
+
+export function extractFrontmatterTags(
+	frontmatter: FrontMatterCache | undefined | null,
+): string[] {
+	if (!frontmatter) return [];
+	const tagsValue: unknown = frontmatter["tags"];
+	if (tagsValue === undefined || tagsValue === null) return [];
+	const rawList: unknown[] = Array.isArray(tagsValue) ? tagsValue : [tagsValue];
+	return rawList
+		.map((tag) => String(tag).trim().replace(/^#/, "").toLowerCase())
+		.filter(Boolean);
+}
+
+export function matchesFilter(
+	tokens: string[],
+	lineText: string,
+	fmTags: string[],
+	statusText: string,
+): boolean {
+	if (tokens.length === 0) return true;
+	const lowerLine = lineText.toLowerCase();
+	const lowerStatus = statusText.toLowerCase();
+	for (const tok of tokens) {
+		const bare = tok.replace(/^#/, "");
+		if (lowerLine.includes(tok)) return true;
+		if (tok.startsWith("#")) {
+			if (fmTags.includes(bare)) return true;
+			if (lowerStatus && lowerStatus === bare) return true;
+		}
+	}
+	return false;
+}
+
+export function cleanTaskTitle(text: string): string {
+	return text
+		.replace(/(^|\s)#[A-Za-z0-9_/-]+/g, "$1")
+		.replace(/\s{2,}/g, " ")
+		.trim();
+}
+
+interface WindowWithWebkitAudio extends Window {
+	webkitAudioContext?: typeof AudioContext;
+}
+
+export function playChime(): void {
+	try {
+		const audioWin = window as WindowWithWebkitAudio;
+		const AudioCtx = window.AudioContext ?? audioWin.webkitAudioContext;
+		if (!AudioCtx) return;
+
+		const ctx = new AudioCtx();
+		const now = ctx.currentTime;
+		const playTone = (freq: number, startOffset: number, duration: number): void => {
+			const osc = ctx.createOscillator();
+			const gain = ctx.createGain();
+			osc.type = "sine";
+			osc.frequency.setValueAtTime(freq, now + startOffset);
+			gain.gain.setValueAtTime(0.08, now + startOffset);
+			gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
+			osc.connect(gain);
+			gain.connect(ctx.destination);
+			osc.start(now + startOffset);
+			osc.stop(now + startOffset + duration);
+		};
+
+		playTone(587.33, 0, 0.2);
+		playTone(880, 0.22, 0.35);
+
+		window.setTimeout(() => {
+			if (typeof ctx.close === "function") {
+				void ctx.close().catch(() => { });
+			}
+		}, 1000);
+	} catch {
+		// AudioContext unavailable in some environments
+	}
+}
+
+export function createSvgEl<K extends keyof SVGElementTagNameMap>(
+	parent: Element | null,
+	tag: K,
+	attrs?: Record<string, string | number>,
+): SVGElementTagNameMap[K] {
+	const doc = parent?.ownerDocument ?? activeDocument;
+	const el = doc.createElementNS("http://www.w3.org/2000/svg", tag);
+	if (attrs) {
+		for (const [key, value] of Object.entries(attrs)) {
+			el.setAttribute(key, String(value));
+		}
+	}
+	if (parent) {
+		parent.appendChild(el);
+	}
+	return el;
+}
