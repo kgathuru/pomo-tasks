@@ -1,7 +1,7 @@
 export const VIEW_TYPE_POMO_TASKS = "pomo-tasks-view";
 
 export type PomoMode = "focus" | "break";
-export type TimerStyle = "digital" | "circular";
+export type TimerStyle = "circular" | "digital";
 
 export interface PomoTaskItem {
 	id: string;
@@ -32,6 +32,7 @@ export const DEFAULT_SETTINGS: PomoTasksSettings = {
 	showModeTabs: true,
 	enableSounds: true,
 	appendTomatoesToTask: true,
+	timerStyle: "circular",
 	taskFilter: "#task",
 	focusMinutes: 25,
 	breakMinutes: 5,

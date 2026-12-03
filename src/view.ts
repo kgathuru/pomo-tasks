@@ -326,21 +326,21 @@ export class PomoTasksView extends ItemView {
 			const styleRow = cfgCard.createDiv({ cls: "pomo-tasks-config-row" });
 			styleRow.createSpan({ text: "Timer style" });
 			const styleSelect = styleRow.createEl("select", { cls: "dropdown" });
-			const digOpt = styleSelect.createEl("option", {
-				text: "Digital",
-				value: "digital",
-			});
-			digOpt.value = "digital";
 			const circOpt = styleSelect.createEl("option", {
 				text: "Circular",
 				value: "circular",
 			});
 			circOpt.value = "circular";
-			styleSelect.value = plugin.settings.timerStyle || "digital";
+			const digOpt = styleSelect.createEl("option", {
+				text: "Digital",
+				value: "digital",
+			});
+			digOpt.value = "digital";
+			styleSelect.value = plugin.settings.timerStyle || "circular";
 			styleSelect.addEventListener("change", () => {
 				void (async () => {
 					plugin.settings.timerStyle =
-						styleSelect.value === "circular" ? "circular" : "digital";
+						styleSelect.value === "digital" ? "digital" : "circular";
 					await plugin.saveSettings();
 					this.render();
 				})();
