@@ -100,9 +100,63 @@ export function findOpenCheckboxLineIndex(
 	return -1;
 }
 
+const TRAILING_TASK_METADATA_PATTERNS: RegExp[] = [
+	// Obsidian block ID (e.g. ^block-id)
+	/(?:^|\s)\^[A-Za-z0-9-]+$/,
+	// Dataview inline fields (e.g. [created:: 2023-04-13] or (created:: 2023-04-13))
+	/(?:^|\s)\[[^\]\n]+::[^\]\n]*\]$/,
+	/(?:^|\s)\([^)\n]+::[^)\n]*\)$/,
+	// Obsidian tags (e.g. #now, #project/sub-task, #2024/q1; excludes pure numbers like #123)
+	/(?:^|\s)#[0-9/]*[A-Za-z_\u00C0-\uFFFF-][A-Za-z0-9_\u00C0-\uFFFF/-]*$/,
+	// Obsidian Tasks date signifiers (created, start, scheduled, due, done, cancelled)
+	/(?:^|\s)(?:➕|🛫|⏳|📅|📆|🗓\uFE0F?|✅|❌)\s*\d{4}-\d{2}-\d{2}$/,
+	// Reminder date/time signifier
+	/(?:^|\s)⏰\s*\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2})?$/,
+	// Obsidian Tasks priority signifiers
+	/(?:^|\s)(?:🔺|⏫|🔼|🔽|⏬)$/,
+	// Obsidian Tasks ID and dependency signifiers
+	/(?:^|\s)🆔\s*[A-Za-z0-9_-]+$/,
+	/(?:^|\s)⛔\s*[A-Za-z0-9_-]+(?:,\s*[A-Za-z0-9_-]+)*$/,
+	// Obsidian Tasks recurrence signifier
+	/(?:^|\s)🔁\s*every\b[^\n]+$/i,
+	// Obsidian Tasks on-completion signifier
+	/(?:^|\s)🏁\s+(?:delete|keep)$/i,
+];
+
 export function appendTomatoToLine(line: string): string {
 	const trimmed = line.trimEnd();
-	return trimmed.endsWith("🍅") ? trimmed + "🍅" : trimmed + " 🍅";
+	const checkboxMatch = trimmed.match(/^(\s*[-*+]\s+\[.\]\s+)(.*)$/);
+	const prefix = checkboxMatch?.[1] ?? "";
+	const body = checkboxMatch?.[2] ?? trimmed;
+
+	let splitIdx = body.length;
+	while (splitIdx > 0) {
+		const slice = body.slice(0, splitIdx).trimEnd();
+		let matchedIdx = -1;
+		for (const pattern of TRAILING_TASK_METADATA_PATTERNS) {
+			const match = slice.match(pattern);
+			if (match && match.index !== undefined) {
+				matchedIdx = match.index;
+				break;
+			}
+		}
+		if (matchedIdx === -1) break;
+		splitIdx = matchedIdx;
+	}
+
+	const textPart = body.slice(0, splitIdx).trimEnd();
+	const suffix = body.slice(splitIdx).trimStart();
+
+	let updatedText: string;
+	if (!textPart) {
+		updatedText = "🍅";
+	} else if (textPart.endsWith("🍅")) {
+		updatedText = textPart + "🍅";
+	} else {
+		updatedText = textPart + " 🍅";
+	}
+
+	return suffix ? prefix + updatedText + " " + suffix : prefix + updatedText;
 }
 
 interface WindowWithWebkitAudio extends Window {
