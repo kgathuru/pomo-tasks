@@ -70,6 +70,41 @@ export function cleanTaskTitle(text: string): string {
 		.trim();
 }
 
+export function findOpenCheckboxLineIndex(
+	lines: string[],
+	expectedLine: number,
+	expectedText: string,
+): number {
+	const atExpected = lines[expectedLine];
+	if (expectedLine >= 0 && atExpected !== undefined) {
+		const match = atExpected.match(/^\s*[-*+]\s+\[ \]\s+(.+)$/);
+		if (match?.[1] && match[1].trim() === expectedText) {
+			return expectedLine;
+		}
+	}
+
+	const byText = lines.findIndex((line) => {
+		const match = line.match(/^\s*[-*+]\s+\[ \]\s+(.+)$/);
+		return Boolean(match?.[1] && match[1].trim() === expectedText);
+	});
+	if (byText !== -1) return byText;
+
+	if (
+		expectedLine >= 0 &&
+		atExpected !== undefined &&
+		/^\s*[-*+]\s+\[ \]\s+/.test(atExpected)
+	) {
+		return expectedLine;
+	}
+
+	return -1;
+}
+
+export function appendTomatoToLine(line: string): string {
+	const trimmed = line.trimEnd();
+	return trimmed.endsWith("🍅") ? trimmed + "🍅" : trimmed + " 🍅";
+}
+
 interface WindowWithWebkitAudio extends Window {
 	webkitAudioContext?: typeof AudioContext;
 }

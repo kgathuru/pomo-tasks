@@ -68,18 +68,32 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
+			.setName("Append tomatoes to task")
+			.setDesc(
+				"Append a 🍅 to the selected task each time a focus session completes.",
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.appendTomatoesToTask)
+					.onChange(async (value) => {
+						this.plugin.settings.appendTomatoesToTask = value;
+						await this.plugin.saveSettings();
+					}),
+			);
+
+		new Setting(containerEl)
 			.setName("Timer style")
 			.setDesc(
-				"Choose between the digital progress bar or circular dial with tick marks.",
+				"Choose between the circular dial with tick marks or digital progress bar.",
 			)
 			.addDropdown((dropdown) =>
 				dropdown
-					.addOption("digital", "Digital")
 					.addOption("circular", "Circular")
-					.setValue(this.plugin.settings.timerStyle || "digital")
+					.addOption("digital", "Digital")
+					.setValue(this.plugin.settings.timerStyle || "circular")
 					.onChange(async (value) => {
 						this.plugin.settings.timerStyle =
-							value === "circular" ? "circular" : "digital";
+							value === "digital" ? "digital" : "circular";
 						await this.plugin.saveSettings();
 						this.plugin.refreshViews();
 					}),

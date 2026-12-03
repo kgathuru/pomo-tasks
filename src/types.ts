@@ -18,6 +18,7 @@ export interface PomoTasksSettings {
 	showInStatusBar: boolean;
 	showModeTabs: boolean;
 	enableSounds: boolean;
+	appendTomatoesToTask: boolean;
 	timerStyle: TimerStyle;
 	taskFilter: string;
 	focusMinutes: number;
@@ -30,7 +31,7 @@ export const DEFAULT_SETTINGS: PomoTasksSettings = {
 	showInStatusBar: true,
 	showModeTabs: true,
 	enableSounds: true,
-	timerStyle: "digital",
+	appendTomatoesToTask: true,
 	taskFilter: "#task",
 	focusMinutes: 25,
 	breakMinutes: 5,

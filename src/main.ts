@@ -9,9 +9,11 @@ import {
 	VIEW_TYPE_POMO_TASKS,
 } from "./types";
 import {
+	appendTomatoToLine,
 	clampMinutes,
 	cleanTaskTitle,
 	extractFrontmatterTags,
+	findOpenCheckboxLineIndex,
 	formatTime,
 	matchesFilter,
 	normalizeFilterTokens,
@@ -146,10 +148,12 @@ export default class PomoTasksPlugin extends Plugin {
 		if (typeof this.settings.taskFilter !== "string") {
 			this.settings.taskFilter = "#task";
 		}
-		if (this.settings.timerStyle !== "circular") {
-			this.settings.timerStyle = "digital";
+		if (this.settings.timerStyle !== "digital") {
+			this.settings.timerStyle = "circular";
 		}
 		this.settings.showModeTabs = this.settings.showModeTabs !== false;
+		this.settings.appendTomatoesToTask =
+			this.settings.appendTomatoesToTask !== false;
 	}
 
 	async saveSettings(): Promise<void> {
@@ -294,6 +298,12 @@ export default class PomoTasksPlugin extends Plugin {
 
 		if (finishedMode === "focus") {
 			this.completedCount += 1;
+			if (this.settings.appendTomatoesToTask) {
+				const selectedTask = this.getSelectedTask();
+				if (selectedTask) {
+					void this.appendTomatoToTask(selectedTask);
+				}
+			}
 			new Notice("Focus complete! Starting break...");
 			this.switchMode("break", true);
 		} else {
@@ -400,6 +410,32 @@ export default class PomoTasksPlugin extends Plugin {
 			await this.saveSettings();
 		}
 		return results;
+	}
+
+	async appendTomatoToTask(task: PomoTaskItem): Promise<void> {
+		if (task.kind !== "checkbox") return;
+		const file = this.app.vault.getAbstractFileByPath(task.path);
+		if (!(file instanceof TFile)) return;
+
+		try {
+			await this.app.vault.process(file, (content) => {
+				const newline = content.includes("\r\n") ? "\r\n" : "\n";
+				const lines = content.split(/\r?\n/);
+				const idx = findOpenCheckboxLineIndex(lines, task.line, task.text);
+				const targetLine = idx !== -1 ? lines[idx] : undefined;
+				if (targetLine === undefined) return content;
+
+				lines[idx] = appendTomatoToLine(targetLine);
+				return lines.join(newline);
+			});
+
+			await this.loadTasks();
+			this.refreshViews();
+			this.updateIndicators();
+			this.trayController.rebuildMenu(this.settings.showInSystemMenu);
+		} catch (err) {
+			console.error("Pomo Tasks: failed to append tomato to task", err);
+		}
 	}
 
 	async markSelectedTaskDone(task: PomoTaskItem): Promise<void> {

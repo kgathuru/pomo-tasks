@@ -308,6 +308,20 @@ export class PomoTasksView extends ItemView {
 				})();
 			});
 
+			// Append tomatoes to task toggle
+			const tomatoRow = cfgCard.createDiv({ cls: "pomo-tasks-config-row" });
+			tomatoRow.createSpan({ text: "Append tomatoes to task" });
+			const tomatoCheckbox = tomatoRow.createEl("input", {
+				attr: { type: "checkbox" },
+			});
+			tomatoCheckbox.checked = Boolean(plugin.settings.appendTomatoesToTask);
+			tomatoCheckbox.addEventListener("change", () => {
+				void (async () => {
+					plugin.settings.appendTomatoesToTask = tomatoCheckbox.checked;
+					await plugin.saveSettings();
+				})();
+			});
+
 			// Timer style selector
 			const styleRow = cfgCard.createDiv({ cls: "pomo-tasks-config-row" });
 			styleRow.createSpan({ text: "Timer style" });
