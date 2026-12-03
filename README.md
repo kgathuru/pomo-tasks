@@ -52,7 +52,8 @@ Once approved in `obsidian-releases`, install directly from **Settings → Commu
 | **Show in status bar** | Show the countdown in Obsidian's bottom status bar | Enabled |
 | **Show mode tabs** | Display the **Focus** and **Break** mode tabs above the timer | Enabled |
 | **Enable sounds** | Play a Web Audio chime when focus or break finishes | Enabled |
-| **Timer style** | Choose between `Digital` and `Circular` | `Digital` |
+| **Append tomatoes to task** | Append a 🍅 to the selected task each time a focus session completes | Enabled |
+| **Timer style** | Choose between `Circular` and `Digital` | `Circular` |
 | **Task filter** | Space- or comma-separated tags/keywords to filter vault tasks (blank for all open tasks) | `#task` |
 | **Focus period length (minutes)** | Focus session duration (`1–240`) | `25` |
 | **Break period length (minutes)** | Break duration (`1–240`) | `5` |
