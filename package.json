@@ -1,6 +1,6 @@
 {
 	"name": "pomo-tasks",
-	"version": "1.0.2",
+	"version": "1.0.3",
 	"description": "Pomodoro countdown timer panel for Obsidian vault tasks with a macOS menu bar indicator.",
 	"main": "main.js",
 	"type": "module",
