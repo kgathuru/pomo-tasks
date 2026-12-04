@@ -146,6 +146,29 @@
   min-width: 0;
 }
 
+.pomo-tasks-current-details {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-small);
+  line-height: 1.4;
+}
+
+.pomo-tasks-current-details-text {
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+}
+
+.pomo-tasks-current-details-source {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
 .pomo-tasks-config {
   display: flex;
   flex-direction: column;

@@ -45,6 +45,15 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 				},
 			},
 			{
+				name: "Show current task details",
+				desc: "Display the selected task below the task selector dropdown.",
+				control: {
+					type: "toggle",
+					key: "showCurrentTaskDetails",
+					defaultValue: true,
+				},
+			},
+			{
 				name: "Enable sounds",
 				desc: "Play a chime when a focus or break timer finishes.",
 				control: {
@@ -124,6 +133,8 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 				return this.plugin.settings.showInStatusBar;
 			case "showModeTabs":
 				return this.plugin.settings.showModeTabs;
+			case "showCurrentTaskDetails":
+				return this.plugin.settings.showCurrentTaskDetails;
 			case "enableSounds":
 				return this.plugin.settings.enableSounds;
 			case "appendTomatoesToTask":
@@ -155,6 +166,11 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 				break;
 			case "showModeTabs":
 				this.plugin.settings.showModeTabs = Boolean(value);
+				await this.plugin.saveSettings();
+				this.plugin.refreshViews();
+				break;
+			case "showCurrentTaskDetails":
+				this.plugin.settings.showCurrentTaskDetails = Boolean(value);
 				await this.plugin.saveSettings();
 				this.plugin.refreshViews();
 				break;
@@ -240,6 +256,19 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 					.setValue(this.plugin.settings.showModeTabs)
 					.onChange(async (value) => {
 						this.plugin.settings.showModeTabs = value;
+						await this.plugin.saveSettings();
+						this.plugin.refreshViews();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName("Show current task details")
+			.setDesc("Display the selected task below the task selector dropdown.")
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.showCurrentTaskDetails)
+					.onChange(async (value) => {
+						this.plugin.settings.showCurrentTaskDetails = value;
 						await this.plugin.saveSettings();
 						this.plugin.refreshViews();
 					}),

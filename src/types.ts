@@ -17,6 +17,7 @@ export interface PomoTasksSettings {
 	showInSystemMenu: boolean;
 	showInStatusBar: boolean;
 	showModeTabs: boolean;
+	showCurrentTaskDetails: boolean;
 	enableSounds: boolean;
 	appendTomatoesToTask: boolean;
 	timerStyle: TimerStyle;
@@ -30,6 +31,7 @@ export const DEFAULT_SETTINGS: PomoTasksSettings = {
 	showInSystemMenu: true,
 	showInStatusBar: true,
 	showModeTabs: true,
+	showCurrentTaskDetails: true,
 	enableSounds: true,
 	appendTomatoesToTask: true,
 	timerStyle: "circular",

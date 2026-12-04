@@ -239,6 +239,23 @@ export class PomoTasksView extends ItemView {
 			})();
 		});
 
+		const selectedTask = plugin.getSelectedTask();
+		if (plugin.settings.showCurrentTaskDetails && selectedTask) {
+			const detailsEl = taskCard.createDiv({
+				cls: "pomo-tasks-current-details",
+			});
+			detailsEl.createDiv({
+				cls: "pomo-tasks-current-details-text",
+				text: selectedTask.text,
+			});
+			if (selectedTask.kind === "checkbox") {
+				detailsEl.createDiv({
+					cls: "pomo-tasks-current-details-source",
+					text: selectedTask.fileName,
+				});
+			}
+		}
+
 		// Inline Config Panel
 		if (this.configOpen) {
 			const cfgCard = container.createDiv({
@@ -289,6 +306,21 @@ export class PomoTasksView extends ItemView {
 			modeTabsCheckbox.addEventListener("change", () => {
 				void (async () => {
 					plugin.settings.showModeTabs = modeTabsCheckbox.checked;
+					await plugin.saveSettings();
+					this.render();
+				})();
+			});
+
+			// Show current task details toggle
+			const taskDetailsRow = cfgCard.createDiv({ cls: "pomo-tasks-config-row" });
+			taskDetailsRow.createSpan({ text: "Show current task details" });
+			const taskDetailsCheckbox = taskDetailsRow.createEl("input", {
+				attr: { type: "checkbox" },
+			});
+			taskDetailsCheckbox.checked = Boolean(plugin.settings.showCurrentTaskDetails);
+			taskDetailsCheckbox.addEventListener("change", () => {
+				void (async () => {
+					plugin.settings.showCurrentTaskDetails = taskDetailsCheckbox.checked;
 					await plugin.saveSettings();
 					this.render();
 				})();

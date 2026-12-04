@@ -152,6 +152,8 @@ export default class PomoTasksPlugin extends Plugin {
 			this.settings.timerStyle = "circular";
 		}
 		this.settings.showModeTabs = this.settings.showModeTabs !== false;
+		this.settings.showCurrentTaskDetails =
+			this.settings.showCurrentTaskDetails !== false;
 		this.settings.appendTomatoesToTask =
 			this.settings.appendTomatoesToTask !== false;
 	}
@@ -324,6 +326,7 @@ export default class PomoTasksPlugin extends Plugin {
 	async selectTask(taskId: string): Promise<void> {
 		this.settings.selectedTaskId = taskId || "";
 		await this.saveSettings();
+		this.refreshViews();
 		this.updateIndicators();
 		this.trayController.rebuildMenu(this.settings.showInSystemMenu);
 	}

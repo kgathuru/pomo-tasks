@@ -51,6 +51,7 @@ Once approved in `obsidian-releases`, install directly from **Settings → Commu
 | **Show in macOS system menu bar** | Show the countdown and focus/break icon in the macOS menu bar | Enabled |
 | **Show in status bar** | Show the countdown in Obsidian's bottom status bar | Enabled |
 | **Show mode tabs** | Display the **Focus** and **Break** mode tabs above the timer | Enabled |
+| **Show current task details** | Display the selected task below the task selector dropdown | Enabled |
 | **Enable sounds** | Play a Web Audio chime when focus or break finishes | Enabled |
 | **Append tomatoes to task** | Append a 🍅 to the selected task each time a focus session completes | Enabled |
 | **Timer style** | Choose between `Circular` and `Digital` | `Circular` |
