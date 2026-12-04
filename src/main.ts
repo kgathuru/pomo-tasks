@@ -1,4 +1,4 @@
-import { Notice, Plugin, TFile } from "obsidian";
+import { Notice, OpenViewState, PaneType, Plugin, TFile } from "obsidian";
 import { PomoTasksSettingTab } from "./settings";
 import { TrayController } from "./tray";
 import {
@@ -329,6 +329,22 @@ export default class PomoTasksPlugin extends Plugin {
 		this.refreshViews();
 		this.updateIndicators();
 		this.trayController.rebuildMenu(this.settings.showInSystemMenu);
+	}
+
+	async openTaskDocument(
+		task: PomoTaskItem,
+		newLeaf: PaneType | boolean = false,
+	): Promise<void> {
+		const file = this.app.vault.getAbstractFileByPath(task.path);
+		if (!(file instanceof TFile)) return;
+
+		const leaf = this.app.workspace.getLeaf(newLeaf);
+		const openState: OpenViewState = { active: true };
+		if (task.kind === "checkbox" && task.line >= 0) {
+			openState.eState = { line: task.line };
+		}
+		await leaf.openFile(file, openState);
+		await this.app.workspace.revealLeaf(leaf);
 	}
 
 	async loadTasks(): Promise<PomoTaskItem[]> {

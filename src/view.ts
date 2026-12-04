@@ -1,4 +1,4 @@
-import { ItemView, WorkspaceLeaf } from "obsidian";
+import { ItemView, Keymap, WorkspaceLeaf } from "obsidian";
 import type PomoTasksPlugin from "./main";
 import { VIEW_TYPE_POMO_TASKS } from "./types";
 import { clampMinutes, createSvgEl, formatTime } from "./utils";
@@ -243,6 +243,11 @@ export class PomoTasksView extends ItemView {
 		if (plugin.settings.showCurrentTaskDetails && selectedTask) {
 			const detailsEl = taskCard.createDiv({
 				cls: "pomo-tasks-current-details",
+				attr: {
+					role: "button",
+					tabindex: "0",
+					title: "Open task note",
+				},
 			});
 			detailsEl.createDiv({
 				cls: "pomo-tasks-current-details-text",
@@ -254,6 +259,19 @@ export class PomoTasksView extends ItemView {
 					text: selectedTask.fileName,
 				});
 			}
+			detailsEl.addEventListener("click", (evt: MouseEvent) => {
+				void plugin.openTaskDocument(selectedTask, Keymap.isModEvent(evt));
+			});
+			detailsEl.addEventListener("auxclick", (evt: MouseEvent) => {
+				if (evt.button !== 1) return;
+				evt.preventDefault();
+				void plugin.openTaskDocument(selectedTask, Keymap.isModEvent(evt));
+			});
+			detailsEl.addEventListener("keydown", (evt: KeyboardEvent) => {
+				if (evt.key !== "Enter" && evt.key !== " ") return;
+				evt.preventDefault();
+				void plugin.openTaskDocument(selectedTask, Keymap.isModEvent(evt));
+			});
 		}
 
 		// Inline Config Panel
