@@ -12,18 +12,18 @@ A Pomodoro countdown timer panel for [Obsidian](https://obsidian.md) built aroun
 - **Inline & plugin settings**: Configure everything right inside the panel via the gear button or in **Settings → Pomo Tasks**.
 
 ## Screenshots
-![Main Panel](screenshots/panel-demo.png)
-<sub>*Main Panel*</sub>
-![Break Mode](screenshots/break-mode.png)
-<sub>*Break Mode*</sub>
-![Settings](screenshots/settings.png)
-<sub>*Settings*</sub>
-![Obsidian status bar](screenshots/obsidian-status-bar.png)
-<sub>*Obsidian status bar*</sub>
-![MacOs menu bar - focus mode](screenshots/mac-menu-bar-focus.png)
-<sub>*MacOs menu bar - focus mode*</sub>
-![MacOs menu bar - break mode](screenshots/mac-menu-bar-break.png)
-<sub>*MacOs menu bar - break mode*</sub>
+*Main Panel*\
+![Main Panel](screenshots/panel-demo.png)\
+*Break Mode*\
+![Break Mode](screenshots/break-mode.png)\
+*Settings*\
+![Settings](screenshots/settings.png)\
+*Obsidian status bar*\
+![Obsidian status bar](screenshots/obsidian-status-bar.png)\
+*MacOs menu bar - focus mode*\
+![MacOs menu bar - focus mode](screenshots/mac-menu-bar-focus.png)\
+*MacOs menu bar - break mode*\
+![MacOs menu bar - break mode](screenshots/mac-menu-bar-break.png)\
 
 ## Installation
 
