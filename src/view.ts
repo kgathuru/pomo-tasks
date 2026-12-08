@@ -1,4 +1,4 @@
-import { ItemView, Keymap, WorkspaceLeaf } from "obsidian";
+import { ItemView, Keymap, Platform, WorkspaceLeaf } from "obsidian";
 import type PomoTasksPlugin from "./main";
 import { VIEW_TYPE_POMO_TASKS } from "./types";
 import { clampMinutes, createSvgEl, formatTime } from "./utils";
@@ -285,34 +285,38 @@ export class PomoTasksView extends ItemView {
 			});
 
 			// Show in system menu toggle
-			const menuRow = cfgCard.createDiv({ cls: "pomo-tasks-config-row" });
-			menuRow.createSpan({ text: "Show in macOS menu bar" });
-			const menuCheckbox = menuRow.createEl("input", {
-				attr: { type: "checkbox" },
-			});
-			menuCheckbox.checked = Boolean(plugin.settings.showInSystemMenu);
-			menuCheckbox.addEventListener("change", () => {
-				void (async () => {
-					plugin.settings.showInSystemMenu = menuCheckbox.checked;
-					await plugin.saveSettings();
-					plugin.syncSystemMenuVisibility();
-				})();
-			});
+			if (Platform.isDesktopApp && Platform.isMacOS) {
+				const menuRow = cfgCard.createDiv({ cls: "pomo-tasks-config-row" });
+				menuRow.createSpan({ text: "Show in macOS menu bar" });
+				const menuCheckbox = menuRow.createEl("input", {
+					attr: { type: "checkbox" },
+				});
+				menuCheckbox.checked = Boolean(plugin.settings.showInSystemMenu);
+				menuCheckbox.addEventListener("change", () => {
+					void (async () => {
+						plugin.settings.showInSystemMenu = menuCheckbox.checked;
+						await plugin.saveSettings();
+						plugin.syncSystemMenuVisibility();
+					})();
+				});
+			}
 
 			// Show in status bar toggle
-			const statusBarRow = cfgCard.createDiv({ cls: "pomo-tasks-config-row" });
-			statusBarRow.createSpan({ text: "Show in status bar" });
-			const statusBarCheckbox = statusBarRow.createEl("input", {
-				attr: { type: "checkbox" },
-			});
-			statusBarCheckbox.checked = Boolean(plugin.settings.showInStatusBar);
-			statusBarCheckbox.addEventListener("change", () => {
-				void (async () => {
-					plugin.settings.showInStatusBar = statusBarCheckbox.checked;
-					await plugin.saveSettings();
-					plugin.updateIndicators();
-				})();
-			});
+			if (!Platform.isMobile) {
+				const statusBarRow = cfgCard.createDiv({ cls: "pomo-tasks-config-row" });
+				statusBarRow.createSpan({ text: "Show in status bar" });
+				const statusBarCheckbox = statusBarRow.createEl("input", {
+					attr: { type: "checkbox" },
+				});
+				statusBarCheckbox.checked = Boolean(plugin.settings.showInStatusBar);
+				statusBarCheckbox.addEventListener("change", () => {
+					void (async () => {
+						plugin.settings.showInStatusBar = statusBarCheckbox.checked;
+						await plugin.saveSettings();
+						plugin.updateIndicators();
+					})();
+				});
+			}
 
 			// Show mode tabs toggle
 			const modeTabsRow = cfgCard.createDiv({ cls: "pomo-tasks-config-row" });
@@ -368,6 +372,20 @@ export class PomoTasksView extends ItemView {
 			tomatoCheckbox.addEventListener("change", () => {
 				void (async () => {
 					plugin.settings.appendTomatoesToTask = tomatoCheckbox.checked;
+					await plugin.saveSettings();
+				})();
+			});
+
+			// Auto pause after focus toggle
+			const autoPauseRow = cfgCard.createDiv({ cls: "pomo-tasks-config-row" });
+			autoPauseRow.createSpan({ text: "Auto pause after focus" });
+			const autoPauseCheckbox = autoPauseRow.createEl("input", {
+				attr: { type: "checkbox" },
+			});
+			autoPauseCheckbox.checked = Boolean(plugin.settings.autoPauseAfterFocus);
+			autoPauseCheckbox.addEventListener("change", () => {
+				void (async () => {
+					plugin.settings.autoPauseAfterFocus = autoPauseCheckbox.checked;
 					await plugin.saveSettings();
 				})();
 			});

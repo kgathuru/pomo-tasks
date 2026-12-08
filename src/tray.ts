@@ -152,8 +152,12 @@ export class TrayController {
 		this.handlers = handlers;
 	}
 
+	private isSupported(): boolean {
+		return Platform.isDesktopApp && Platform.isMacOS;
+	}
+
 	syncVisibility(showInSystemMenu: boolean): void {
-		if (!Platform.isMacOS || !showInSystemMenu) {
+		if (!this.isSupported() || !showInSystemMenu) {
 			this.destroy();
 			return;
 		}
@@ -168,7 +172,7 @@ export class TrayController {
 	}
 
 	rebuildMenu(showInSystemMenu: boolean): void {
-		if (!this.tray || !Platform.isMacOS || !showInSystemMenu) return;
+		if (!this.tray || !this.isSupported() || !showInSystemMenu) return;
 		const remote = getElectronRemote();
 		if (!remote) return;
 
@@ -211,7 +215,7 @@ export class TrayController {
 	}
 
 	update(showInSystemMenu: boolean): void {
-		if (!this.tray || !Platform.isMacOS || !showInSystemMenu) return;
+		if (!this.tray || !this.isSupported() || !showInSystemMenu) return;
 		const remote = getElectronRemote();
 		const mode = this.handlers.getMode();
 		const timeStr = formatTime(this.handlers.getRemainingMs());
@@ -271,7 +275,7 @@ export class TrayController {
 	}
 
 	private ensureTray(showInSystemMenu: boolean): void {
-		if (this.tray || !Platform.isMacOS || !showInSystemMenu) return;
+		if (this.tray || !this.isSupported() || !showInSystemMenu) return;
 		const remote = getElectronRemote();
 		if (!remote) return;
 

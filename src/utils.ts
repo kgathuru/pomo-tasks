@@ -163,35 +163,84 @@ interface WindowWithWebkitAudio extends Window {
 	webkitAudioContext?: typeof AudioContext;
 }
 
-export function playChime(): void {
+let sharedAudioContext: AudioContext | null = null;
+
+function getAudioContext(): AudioContext | null {
 	try {
 		const audioWin = window as WindowWithWebkitAudio;
 		const AudioCtx = window.AudioContext ?? audioWin.webkitAudioContext;
-		if (!AudioCtx) return;
+		if (!AudioCtx) return null;
+		if (!sharedAudioContext || sharedAudioContext.state === "closed") {
+			sharedAudioContext = new AudioCtx();
+		}
+		return sharedAudioContext;
+	} catch {
+		return null;
+	}
+}
 
-		const ctx = new AudioCtx();
-		const now = ctx.currentTime;
-		const playTone = (freq: number, startOffset: number, duration: number): void => {
-			const osc = ctx.createOscillator();
-			const gain = ctx.createGain();
-			osc.type = "sine";
-			osc.frequency.setValueAtTime(freq, now + startOffset);
-			gain.gain.setValueAtTime(0.08, now + startOffset);
-			gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
-			osc.connect(gain);
-			gain.connect(ctx.destination);
-			osc.start(now + startOffset);
-			osc.stop(now + startOffset + duration);
+export function unlockAudio(): void {
+	try {
+		const ctx = getAudioContext();
+		if (ctx && ctx.state === "suspended") {
+			void ctx.resume().catch(() => {});
+		}
+	} catch {
+		// AudioContext unavailable in some environments
+	}
+}
+
+export function closeAudio(): void {
+	if (sharedAudioContext && sharedAudioContext.state !== "closed") {
+		const ctx = sharedAudioContext;
+		sharedAudioContext = null;
+		if (typeof ctx.close === "function") {
+			void ctx.close().catch(() => {});
+		}
+	} else {
+		sharedAudioContext = null;
+	}
+}
+
+export function playChime(): void {
+	try {
+		const ctx = getAudioContext();
+		if (!ctx) return;
+
+		const scheduleTones = (): void => {
+			const now = ctx.currentTime;
+			const playTone = (
+				freq: number,
+				startOffset: number,
+				duration: number,
+			): void => {
+				const osc = ctx.createOscillator();
+				const gain = ctx.createGain();
+				osc.type = "sine";
+				osc.frequency.setValueAtTime(freq, now + startOffset);
+				gain.gain.setValueAtTime(0.08, now + startOffset);
+				gain.gain.exponentialRampToValueAtTime(
+					0.001,
+					now + startOffset + duration,
+				);
+				osc.connect(gain);
+				gain.connect(ctx.destination);
+				osc.start(now + startOffset);
+				osc.stop(now + startOffset + duration);
+			};
+
+			playTone(587.33, 0, 0.2);
+			playTone(880, 0.22, 0.35);
 		};
 
-		playTone(587.33, 0, 0.2);
-		playTone(880, 0.22, 0.35);
-
-		window.setTimeout(() => {
-			if (typeof ctx.close === "function") {
-				void ctx.close().catch(() => { });
-			}
-		}, 1000);
+		if (ctx.state === "suspended") {
+			void ctx
+				.resume()
+				.then(scheduleTones)
+				.catch(() => {});
+		} else {
+			scheduleTones();
+		}
 	} catch {
 		// AudioContext unavailable in some environments
 	}

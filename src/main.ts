@@ -1,4 +1,4 @@
-import { Notice, OpenViewState, PaneType, Plugin, TFile } from "obsidian";
+import { Notice, OpenViewState, PaneType, Platform, Plugin, TFile } from "obsidian";
 import { PomoTasksSettingTab } from "./settings";
 import { TrayController } from "./tray";
 import {
@@ -12,6 +12,7 @@ import {
 	appendTomatoToLine,
 	clampMinutes,
 	cleanTaskTitle,
+	closeAudio,
 	extractFrontmatterTags,
 	findOpenCheckboxLineIndex,
 	formatTime,
@@ -19,6 +20,7 @@ import {
 	normalizeFilterTokens,
 	playChime,
 	todayIsoLocal,
+	unlockAudio,
 } from "./utils";
 import { PomoTasksView } from "./view";
 
@@ -72,11 +74,13 @@ export default class PomoTasksPlugin extends Plugin {
 			void this.activateView();
 		});
 
-		this.statusBarEl = this.addStatusBarItem();
-		this.statusBarEl.addClass("mod-clickable");
-		this.statusBarEl.addEventListener("click", () => {
-			void this.activateView();
-		});
+		if (!Platform.isMobile) {
+			this.statusBarEl = this.addStatusBarItem();
+			this.statusBarEl.addClass("mod-clickable");
+			this.registerDomEvent(this.statusBarEl, "click", () => {
+				void this.activateView();
+			});
+		}
 
 		this.addCommand({
 			id: "open-panel",
@@ -119,6 +123,12 @@ export default class PomoTasksPlugin extends Plugin {
 		this.registerEvent(this.app.vault.on("delete", scheduleTaskReload));
 		this.registerEvent(this.app.vault.on("rename", scheduleTaskReload));
 
+		this.registerDomEvent(activeDocument, "visibilitychange", () => {
+			if (!activeDocument.hidden && this.running) {
+				this.tick();
+			}
+		});
+
 		this.app.workspace.onLayoutReady(() => {
 			void (async () => {
 				await this.loadTasks();
@@ -138,6 +148,7 @@ export default class PomoTasksPlugin extends Plugin {
 			this.refreshDebounceId = null;
 		}
 		this.trayController.destroy();
+		closeAudio();
 	}
 
 	async loadSettings(): Promise<void> {
@@ -156,6 +167,8 @@ export default class PomoTasksPlugin extends Plugin {
 			this.settings.showCurrentTaskDetails !== false;
 		this.settings.appendTomatoesToTask =
 			this.settings.appendTomatoesToTask !== false;
+		this.settings.autoPauseAfterFocus =
+			this.settings.autoPauseAfterFocus === true;
 	}
 
 	async saveSettings(): Promise<void> {
@@ -182,7 +195,9 @@ export default class PomoTasksPlugin extends Plugin {
 		const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_POMO_TASKS);
 		let leaf = leaves[0] ?? null;
 		if (!leaf) {
-			leaf = this.app.workspace.getRightLeaf(false);
+			leaf =
+				this.app.workspace.getRightLeaf(false) ??
+				this.app.workspace.getLeaf(false);
 			if (leaf) {
 				await leaf.setViewState({
 					type: VIEW_TYPE_POMO_TASKS,
@@ -225,6 +240,9 @@ export default class PomoTasksPlugin extends Plugin {
 		this.totalMs = this.getPhaseDurationMs(this.mode);
 		this.endTime = Date.now() + this.remainingMs;
 		this.running = true;
+		if (this.settings.enableSounds) {
+			unlockAudio();
+		}
 		this.clearTick();
 		this.tickIntervalId = this.registerInterval(
 			window.setInterval(() => this.tick(), 250),
@@ -306,8 +324,13 @@ export default class PomoTasksPlugin extends Plugin {
 					void this.appendTomatoToTask(selectedTask);
 				}
 			}
-			new Notice("Focus complete! Starting break...");
-			this.switchMode("break", true);
+			const autoPause = this.settings.autoPauseAfterFocus;
+			new Notice(
+				autoPause
+					? "Focus complete! Ready for break."
+					: "Focus complete! Starting break...",
+			);
+			this.switchMode("break", !autoPause);
 		} else {
 			new Notice("Break finished! Ready to focus.");
 			this.switchMode("focus", false);

@@ -274,3 +274,27 @@
   text-transform: uppercase;
   color: var(--text-muted);
 }
+
+.is-mobile .pomo-tasks-mode-tab,
+.is-mobile .pomo-tasks-controls button,
+.is-mobile .pomo-tasks-icon-btn {
+  min-height: 38px;
+  touch-action: manipulation;
+}
+
+.is-mobile .pomo-tasks-current-details {
+  padding: 8px 10px;
+  touch-action: manipulation;
+}
+
+.is-mobile .pomo-tasks-config-row {
+  min-height: 36px;
+}
+
+.is-mobile .pomo-tasks-config-row input[type="text"],
+.is-mobile .pomo-tasks-config-row input[type="number"],
+.is-mobile .pomo-tasks-config-row select {
+  width: 120px;
+  max-width: 50%;
+  min-width: 0;
+}

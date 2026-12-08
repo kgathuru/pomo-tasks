@@ -20,6 +20,7 @@ export interface PomoTasksSettings {
 	showCurrentTaskDetails: boolean;
 	enableSounds: boolean;
 	appendTomatoesToTask: boolean;
+	autoPauseAfterFocus: boolean;
 	timerStyle: TimerStyle;
 	taskFilter: string;
 	focusMinutes: number;
@@ -34,6 +35,7 @@ export const DEFAULT_SETTINGS: PomoTasksSettings = {
 	showCurrentTaskDetails: true,
 	enableSounds: true,
 	appendTomatoesToTask: true,
+	autoPauseAfterFocus: false,
 	timerStyle: "circular",
 	taskFilter: "#task",
 	focusMinutes: 25,

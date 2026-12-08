@@ -1,4 +1,4 @@
-import { App, PluginSettingTab, Setting, SettingDefinitionItem } from "obsidian";
+import { App, Platform, PluginSettingTab, Setting, SettingDefinitionItem } from "obsidian";
 import type PomoTasksPlugin from "./main";
 import { clampMinutes } from "./utils";
 
@@ -20,6 +20,7 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 			{
 				name: "Show in macOS system menu bar",
 				desc: "On macOS, show the countdown and focus/break icon in the top menu bar.",
+				visible: () => Platform.isDesktopApp && Platform.isMacOS,
 				control: {
 					type: "toggle",
 					key: "showInSystemMenu",
@@ -29,6 +30,7 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 			{
 				name: "Show in status bar",
 				desc: "Display the countdown in Obsidian's bottom status bar.",
+				visible: () => !Platform.isMobile,
 				control: {
 					type: "toggle",
 					key: "showInStatusBar",
@@ -69,6 +71,15 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 					type: "toggle",
 					key: "appendTomatoesToTask",
 					defaultValue: true,
+				},
+			},
+			{
+				name: "Auto pause after focus",
+				desc: "Pause the timer when a focus session completes instead of starting the break automatically.",
+				control: {
+					type: "toggle",
+					key: "autoPauseAfterFocus",
+					defaultValue: false,
 				},
 			},
 			{
@@ -139,6 +150,8 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 				return this.plugin.settings.enableSounds;
 			case "appendTomatoesToTask":
 				return this.plugin.settings.appendTomatoesToTask;
+			case "autoPauseAfterFocus":
+				return this.plugin.settings.autoPauseAfterFocus;
 			case "timerStyle":
 				return this.plugin.settings.timerStyle || "circular";
 			case "taskFilter":
@@ -182,6 +195,10 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 				this.plugin.settings.appendTomatoesToTask = Boolean(value);
 				await this.plugin.saveSettings();
 				break;
+			case "autoPauseAfterFocus":
+				this.plugin.settings.autoPauseAfterFocus = Boolean(value);
+				await this.plugin.saveSettings();
+				break;
 			case "timerStyle":
 				this.plugin.settings.timerStyle =
 					value === "digital" ? "digital" : "circular";
@@ -220,33 +237,37 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 		const { containerEl } = this;
 		containerEl.empty();
 
-		new Setting(containerEl)
-			.setName("Show in macOS system menu bar")
-			.setDesc(
-				"On macOS, show the countdown and focus/break icon in the top menu bar.",
-			)
-			.addToggle((toggle) =>
-				toggle
-					.setValue(this.plugin.settings.showInSystemMenu)
-					.onChange(async (value) => {
-						this.plugin.settings.showInSystemMenu = value;
-						await this.plugin.saveSettings();
-						this.plugin.syncSystemMenuVisibility();
-					}),
-			);
+		if (Platform.isDesktopApp && Platform.isMacOS) {
+			new Setting(containerEl)
+				.setName("Show in macOS system menu bar")
+				.setDesc(
+					"On macOS, show the countdown and focus/break icon in the top menu bar.",
+				)
+				.addToggle((toggle) =>
+					toggle
+						.setValue(this.plugin.settings.showInSystemMenu)
+						.onChange(async (value) => {
+							this.plugin.settings.showInSystemMenu = value;
+							await this.plugin.saveSettings();
+							this.plugin.syncSystemMenuVisibility();
+						}),
+				);
+		}
 
-		new Setting(containerEl)
-			.setName("Show in status bar")
-			.setDesc("Display the countdown in Obsidian's bottom status bar.")
-			.addToggle((toggle) =>
-				toggle
-					.setValue(this.plugin.settings.showInStatusBar)
-					.onChange(async (value) => {
-						this.plugin.settings.showInStatusBar = value;
-						await this.plugin.saveSettings();
-						this.plugin.updateIndicators();
-					}),
-			);
+		if (!Platform.isMobile) {
+			new Setting(containerEl)
+				.setName("Show in status bar")
+				.setDesc("Display the countdown in Obsidian's bottom status bar.")
+				.addToggle((toggle) =>
+					toggle
+						.setValue(this.plugin.settings.showInStatusBar)
+						.onChange(async (value) => {
+							this.plugin.settings.showInStatusBar = value;
+							await this.plugin.saveSettings();
+							this.plugin.updateIndicators();
+						}),
+				);
+		}
 
 		new Setting(containerEl)
 			.setName("Show mode tabs")
@@ -296,6 +317,20 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 					.setValue(this.plugin.settings.appendTomatoesToTask)
 					.onChange(async (value) => {
 						this.plugin.settings.appendTomatoesToTask = value;
+						await this.plugin.saveSettings();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName("Auto pause after focus")
+			.setDesc(
+				"Pause the timer when a focus session completes instead of starting the break automatically.",
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.autoPauseAfterFocus)
+					.onChange(async (value) => {
+						this.plugin.settings.autoPauseAfterFocus = value;
 						await this.plugin.saveSettings();
 					}),
 			);

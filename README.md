@@ -48,12 +48,13 @@ Once approved in `obsidian-releases`, install directly from **Settings → Commu
 
 | Setting | Description | Default |
 | --- | --- | --- |
-| **Show in macOS system menu bar** | Show the countdown and focus/break icon in the macOS menu bar | Enabled |
-| **Show in status bar** | Show the countdown in Obsidian's bottom status bar | Enabled |
+| **Show in macOS system menu bar** | Show the countdown and focus/break icon in the macOS menu bar (macOS desktop only) | Enabled |
+| **Show in status bar** | Show the countdown in Obsidian's bottom status bar (desktop only) | Enabled |
 | **Show mode tabs** | Display the **Focus** and **Break** mode tabs above the timer | Enabled |
 | **Show current task details** | Display the selected task below the task selector dropdown | Enabled |
 | **Enable sounds** | Play a Web Audio chime when focus or break finishes | Enabled |
 | **Append tomatoes to task** | Append a 🍅 to the selected task each time a focus session completes | Enabled |
+| **Auto pause after focus** | Pause the timer when a focus session completes instead of starting the break automatically | Disabled |
 | **Timer style** | Choose between `Circular` and `Digital` | `Circular` |
 | **Task filter** | Space- or comma-separated tags/keywords to filter vault tasks (blank for all open tasks) | `#task` |
 | **Focus period length (minutes)** | Focus session duration (`1–240`) | `25` |
