@@ -74,17 +74,25 @@ export function findOpenCheckboxLineIndex(
 	lines: string[],
 	expectedLine: number,
 	expectedText: string,
+	allowAnyStatus = false,
 ): number {
+	const pattern = allowAnyStatus
+		? /^\s*(?:[-*+]|\d+[.)])\s+\[.\]\s+(.+)$/
+		: /^\s*(?:[-*+]|\d+[.)])\s+\[ \]\s+(.+)$/;
+	const prefixPattern = allowAnyStatus
+		? /^\s*(?:[-*+]|\d+[.)])\s+\[.\]\s+/
+		: /^\s*(?:[-*+]|\d+[.)])\s+\[ \]\s+/;
+
 	const atExpected = lines[expectedLine];
 	if (expectedLine >= 0 && atExpected !== undefined) {
-		const match = atExpected.match(/^\s*[-*+]\s+\[ \]\s+(.+)$/);
+		const match = atExpected.match(pattern);
 		if (match?.[1] && match[1].trim() === expectedText) {
 			return expectedLine;
 		}
 	}
 
 	const byText = lines.findIndex((line) => {
-		const match = line.match(/^\s*[-*+]\s+\[ \]\s+(.+)$/);
+		const match = line.match(pattern);
 		return Boolean(match?.[1] && match[1].trim() === expectedText);
 	});
 	if (byText !== -1) return byText;
@@ -92,7 +100,7 @@ export function findOpenCheckboxLineIndex(
 	if (
 		expectedLine >= 0 &&
 		atExpected !== undefined &&
-		/^\s*[-*+]\s+\[ \]\s+/.test(atExpected)
+		prefixPattern.test(atExpected)
 	) {
 		return expectedLine;
 	}
@@ -125,7 +133,7 @@ const TRAILING_TASK_METADATA_PATTERNS: RegExp[] = [
 
 export function appendTomatoToLine(line: string): string {
 	const trimmed = line.trimEnd();
-	const checkboxMatch = trimmed.match(/^(\s*[-*+]\s+\[.\]\s+)(.*)$/);
+	const checkboxMatch = trimmed.match(/^(\s*(?:[-*+]|\d+[.)])\s+\[.\]\s+)(.*)$/);
 	const prefix = checkboxMatch?.[1] ?? "";
 	const body = checkboxMatch?.[2] ?? trimmed;
 

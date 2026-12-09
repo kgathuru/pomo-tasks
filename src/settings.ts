@@ -105,13 +105,37 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 				},
 			},
 			{
+				name: "Use Obsidian tasks queries",
+				desc: "Interpret the task filter as an Obsidian tasks query instead of simple tag/keyword tokens.",
+				control: {
+					type: "toggle",
+					key: "useObsidianTasksQuery",
+					defaultValue: false,
+				},
+			},
+			{
+				id: "taskFilterText",
 				name: "Task filter",
 				desc: "Optional tag or keyword filter (for example #task or #now). Leave blank to list all open tasks.",
+				visible: () => !this.plugin.settings.useObsidianTasksQuery,
 				control: {
 					type: "text",
 					key: "taskFilter",
 					defaultValue: "#task",
 					placeholder: "Example: #task",
+				},
+			},
+			{
+				id: "taskFilterQuery",
+				name: "Task query",
+				desc: "Obsidian tasks query (one instruction per line, for example: not done, due before tomorrow, sort by due).",
+				visible: () => this.plugin.settings.useObsidianTasksQuery,
+				control: {
+					type: "textarea",
+					key: "taskFilter",
+					defaultValue: "not done",
+					placeholder: "not done\ndue before tomorrow\nlimit 100\nsort by due",
+					rows: 6,
 				},
 			},
 			{
@@ -165,6 +189,8 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 				return this.plugin.settings.autoPauseAfterFocus;
 			case "timerStyle":
 				return this.plugin.settings.timerStyle || "circular";
+			case "useObsidianTasksQuery":
+				return this.plugin.settings.useObsidianTasksQuery;
 			case "taskFilter":
 				return this.plugin.settings.taskFilter;
 			case "focusMinutes":
@@ -221,12 +247,23 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 				await this.plugin.saveSettings();
 				this.plugin.refreshViews();
 				break;
+			case "useObsidianTasksQuery":
+				this.plugin.settings.useObsidianTasksQuery = Boolean(value);
+				await this.plugin.saveSettings();
+				if (typeof this.refreshDomState === "function") {
+					this.refreshDomState();
+				}
+				await this.plugin.loadTasks();
+				this.plugin.refreshViews();
+				this.plugin.updateIndicators();
+				break;
 			case "taskFilter":
 				this.plugin.settings.taskFilter =
 					typeof value === "string" ? value.trim() : "";
 				await this.plugin.saveSettings();
 				await this.plugin.loadTasks();
 				this.plugin.refreshViews();
+				this.plugin.updateIndicators();
 				break;
 			case "focusMinutes": {
 				const parsed = Number(value);
@@ -383,21 +420,63 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Task filter")
+			.setName("Use Obsidian tasks queries")
 			.setDesc(
-				"Optional tag or keyword filter (for example #task or #now). Leave blank to list all open tasks.",
+				"Interpret the task filter as an Obsidian tasks query instead of simple tag/keyword tokens.",
 			)
-			.addText((text) =>
-				text
-					.setPlaceholder("Example: #task")
-					.setValue(this.plugin.settings.taskFilter)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.useObsidianTasksQuery)
 					.onChange(async (value) => {
-						this.plugin.settings.taskFilter = value.trim();
+						this.plugin.settings.useObsidianTasksQuery = value;
 						await this.plugin.saveSettings();
 						await this.plugin.loadTasks();
 						this.plugin.refreshViews();
+						this.plugin.updateIndicators();
+						this.display();
 					}),
 			);
+
+		if (this.plugin.settings.useObsidianTasksQuery) {
+			new Setting(containerEl)
+				.setName("Task query")
+				.setDesc(
+					"Obsidian tasks query (one instruction per line, for example: not done, due before tomorrow, sort by due).",
+				)
+				.addTextArea((text) => {
+					text
+						.setPlaceholder(
+							"not done\ndue before tomorrow\nlimit 100\nsort by due",
+						)
+						.setValue(this.plugin.settings.taskFilter)
+						.onChange(async (value) => {
+							this.plugin.settings.taskFilter = value.trim();
+							await this.plugin.saveSettings();
+							await this.plugin.loadTasks();
+							this.plugin.refreshViews();
+							this.plugin.updateIndicators();
+						});
+					text.inputEl.rows = 6;
+				});
+		} else {
+			new Setting(containerEl)
+				.setName("Task filter")
+				.setDesc(
+					"Optional tag or keyword filter (for example #task or #now). Leave blank to list all open tasks.",
+				)
+				.addText((text) =>
+					text
+						.setPlaceholder("Example: #task")
+						.setValue(this.plugin.settings.taskFilter)
+						.onChange(async (value) => {
+							this.plugin.settings.taskFilter = value.trim();
+							await this.plugin.saveSettings();
+							await this.plugin.loadTasks();
+							this.plugin.refreshViews();
+							this.plugin.updateIndicators();
+						}),
+				);
+		}
 
 		new Setting(containerEl)
 			.setName("Focus period length (minutes)")

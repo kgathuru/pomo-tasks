@@ -374,6 +374,50 @@
   background: rgba(239, 68, 68, 0.14);
 }
 
+.pomo-tasks-config-row-stacked {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--font-ui-small);
+}
+
+.pomo-tasks-query-textarea {
+  width: 100%;
+  min-height: 92px;
+  resize: vertical;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.4;
+}
+
+.pomo-tasks-query-explain {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pomo-tasks-list-group {
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.pomo-tasks-list-group:first-child {
+  margin-top: 0;
+}
+
+.pomo-tasks-list-item.is-done .pomo-tasks-list-text {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
 .is-mobile .pomo-tasks-list-item {
   padding: 8px 10px;
 }

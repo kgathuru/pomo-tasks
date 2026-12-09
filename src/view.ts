@@ -274,6 +274,13 @@ export class PomoTasksView extends ItemView {
 			});
 		}
 
+		if (!plugin.settings.showTaskList && plugin.taskQueryExplanation) {
+			taskCard.createDiv({
+				cls: "pomo-tasks-query-explain",
+				text: plugin.taskQueryExplanation,
+			});
+		}
+
 		// Inline Config Panel
 		if (this.configOpen) {
 			const cfgCard = container.createDiv({
@@ -429,25 +436,67 @@ export class PomoTasksView extends ItemView {
 				})();
 			});
 
-			// Optional task filter
-			const filterRow = cfgCard.createDiv({ cls: "pomo-tasks-config-row" });
-			filterRow.createSpan({ text: "Task filter (optional)" });
-			const filterInput = filterRow.createEl("input", {
-				attr: {
-					type: "text",
-					placeholder: "Example: #task",
-					value: plugin.settings.taskFilter,
-				},
+			// Use Obsidian tasks queries toggle
+			const queryModeRow = cfgCard.createDiv({ cls: "pomo-tasks-config-row" });
+			queryModeRow.createSpan({ text: "Use Obsidian tasks queries" });
+			const queryModeCheckbox = queryModeRow.createEl("input", {
+				attr: { type: "checkbox" },
 			});
-			filterInput.value = plugin.settings.taskFilter;
-			filterInput.addEventListener("change", () => {
+			queryModeCheckbox.checked = Boolean(plugin.settings.useObsidianTasksQuery);
+			queryModeCheckbox.addEventListener("change", () => {
 				void (async () => {
-					plugin.settings.taskFilter = filterInput.value.trim();
+					plugin.settings.useObsidianTasksQuery = queryModeCheckbox.checked;
 					await plugin.saveSettings();
 					await plugin.loadTasks();
+					plugin.updateIndicators();
 					this.render();
 				})();
 			});
+
+			// Optional task filter / query
+			if (plugin.settings.useObsidianTasksQuery) {
+				const queryRow = cfgCard.createDiv({
+					cls: "pomo-tasks-config-row-stacked",
+				});
+				queryRow.createSpan({ text: "Task query" });
+				const queryTextarea = queryRow.createEl("textarea", {
+					cls: "pomo-tasks-query-textarea",
+					attr: {
+						rows: "5",
+						placeholder: "not done\ndue before tomorrow\nsort by due",
+					},
+				});
+				queryTextarea.value = plugin.settings.taskFilter;
+				queryTextarea.addEventListener("change", () => {
+					void (async () => {
+						plugin.settings.taskFilter = queryTextarea.value.trim();
+						await plugin.saveSettings();
+						await plugin.loadTasks();
+						plugin.updateIndicators();
+						this.render();
+					})();
+				});
+			} else {
+				const filterRow = cfgCard.createDiv({ cls: "pomo-tasks-config-row" });
+				filterRow.createSpan({ text: "Task filter (optional)" });
+				const filterInput = filterRow.createEl("input", {
+					attr: {
+						type: "text",
+						placeholder: "Example: #task",
+						value: plugin.settings.taskFilter,
+					},
+				});
+				filterInput.value = plugin.settings.taskFilter;
+				filterInput.addEventListener("change", () => {
+					void (async () => {
+						plugin.settings.taskFilter = filterInput.value.trim();
+						await plugin.saveSettings();
+						await plugin.loadTasks();
+						plugin.updateIndicators();
+						this.render();
+					})();
+				});
+			}
 
 			// Focus minutes
 			const focusRow = cfgCard.createDiv({ cls: "pomo-tasks-config-row" });
@@ -502,6 +551,13 @@ export class PomoTasksView extends ItemView {
 				text: "Tasks (" + plugin.tasks.length + ")",
 			});
 
+			if (plugin.taskQueryExplanation) {
+				listCard.createDiv({
+					cls: "pomo-tasks-query-explain",
+					text: plugin.taskQueryExplanation,
+				});
+			}
+
 			if (plugin.tasks.length === 0) {
 				listCard.createDiv({
 					cls: "pomo-tasks-list-empty",
@@ -509,24 +565,36 @@ export class PomoTasksView extends ItemView {
 				});
 			} else {
 				const listEl = listCard.createDiv({ cls: "pomo-tasks-list" });
+				let currentGroup: string | undefined;
 				for (const task of plugin.tasks) {
+					if (task.group !== undefined && task.group !== currentGroup) {
+						currentGroup = task.group;
+						listEl.createDiv({
+							cls: "pomo-tasks-list-group",
+							text: task.group,
+						});
+					}
+
 					const isSelected = task.id === plugin.settings.selectedTaskId;
 					const isActiveFocus =
 						isSelected && plugin.mode === "focus" && plugin.running;
+					const isDone = Boolean(task.completed);
 					const itemEl = listEl.createDiv({
 						cls:
-							"pomo-tasks-list-item" + (isSelected ? " is-selected" : ""),
+							"pomo-tasks-list-item" +
+							(isSelected ? " is-selected" : "") +
+							(isDone ? " is-done" : ""),
 					});
 
 					const checkboxEl = itemEl.createEl("input", {
 						cls: "task-list-item-checkbox pomo-tasks-list-checkbox",
 						attr: {
 							type: "checkbox",
-							"aria-label": "Mark task done",
+							"aria-label": isDone ? "Reopen task" : "Mark task done",
 						},
 					});
+					checkboxEl.checked = isDone;
 					checkboxEl.addEventListener("change", () => {
-						if (!checkboxEl.checked) return;
 						checkboxEl.disabled = true;
 						void plugin.markSelectedTaskDone(task);
 					});

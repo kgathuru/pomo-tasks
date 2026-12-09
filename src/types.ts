@@ -11,6 +11,8 @@ export interface PomoTaskItem {
 	line: number;
 	text: string;
 	displayLabel: string;
+	completed?: boolean;
+	group?: string;
 }
 
 export interface PomoTasksSettings {
@@ -23,6 +25,7 @@ export interface PomoTasksSettings {
 	appendTomatoesToTask: boolean;
 	autoPauseAfterFocus: boolean;
 	timerStyle: TimerStyle;
+	useObsidianTasksQuery: boolean;
 	taskFilter: string;
 	focusMinutes: number;
 	breakMinutes: number;
@@ -39,6 +42,7 @@ export const DEFAULT_SETTINGS: PomoTasksSettings = {
 	appendTomatoesToTask: true,
 	autoPauseAfterFocus: false,
 	timerStyle: "circular",
+	useObsidianTasksQuery: false,
 	taskFilter: "#task",
 	focusMinutes: 25,
 	breakMinutes: 5,

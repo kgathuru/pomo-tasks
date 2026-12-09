@@ -1,5 +1,10 @@
 import { Notice, OpenViewState, PaneType, Platform, Plugin, TFile } from "obsidian";
 import { PomoTasksSettingTab } from "./settings";
+import {
+	executeTasksQuery,
+	extractTasksFromMarkdown,
+	ParsedObsidianTask,
+} from "./tasks-query";
 import { TrayController } from "./tray";
 import {
 	DEFAULT_SETTINGS,
@@ -33,6 +38,7 @@ export default class PomoTasksPlugin extends Plugin {
 	endTime = 0;
 	completedCount = 0;
 	tasks: PomoTaskItem[] = [];
+	taskQueryExplanation = "";
 
 	private views = new Set<PomoTasksView>();
 	private tickIntervalId: number | null = null;
@@ -166,6 +172,8 @@ export default class PomoTasksPlugin extends Plugin {
 		this.settings.showCurrentTaskDetails =
 			this.settings.showCurrentTaskDetails !== false;
 		this.settings.showTaskList = this.settings.showTaskList === true;
+		this.settings.useObsidianTasksQuery =
+			this.settings.useObsidianTasksQuery === true;
 		this.settings.appendTomatoesToTask =
 			this.settings.appendTomatoesToTask !== false;
 		this.settings.autoPauseAfterFocus =
@@ -391,6 +399,37 @@ export default class PomoTasksPlugin extends Plugin {
 
 	async loadTasks(): Promise<PomoTaskItem[]> {
 		const files = this.app.vault.getMarkdownFiles();
+
+		if (this.settings.useObsidianTasksQuery) {
+			const allTasks: ParsedObsidianTask[] = [];
+			for (const file of files) {
+				const cache = this.app.metadataCache.getFileCache(file);
+				const fmTags = extractFrontmatterTags(cache?.frontmatter);
+				const content = await this.app.vault.cachedRead(file);
+				allTasks.push(
+					...extractTasksFromMarkdown(
+						file.path,
+						file.basename,
+						content,
+						fmTags,
+					),
+				);
+			}
+
+			const queryResult = executeTasksQuery(
+				allTasks,
+				this.settings.taskFilter,
+			);
+			this.tasks = queryResult.items;
+			this.taskQueryExplanation = queryResult.explanation;
+			if (this.settings.selectedTaskId && !this.getSelectedTask()) {
+				this.settings.selectedTaskId = "";
+				await this.saveSettings();
+			}
+			return queryResult.items;
+		}
+
+		this.taskQueryExplanation = "";
 		const tokens = normalizeFilterTokens(this.settings.taskFilter);
 		const results: PomoTaskItem[] = [];
 
@@ -508,18 +547,31 @@ export default class PomoTasksPlugin extends Plugin {
 				await this.app.vault.process(file, (content) => {
 					const newline = content.includes("\r\n") ? "\r\n" : "\n";
 					const lines = content.split(/\r?\n/);
-					const idx = findOpenCheckboxLineIndex(lines, task.line, task.text);
+					const idx = findOpenCheckboxLineIndex(
+						lines,
+						task.line,
+						task.text,
+						Boolean(task.completed),
+					);
 					const targetLine = idx !== -1 ? lines[idx] : undefined;
 					if (targetLine === undefined) return content;
 
-					lines[idx] =
-						targetLine
-							.replace(/^(\s*[-*+]\s+\[) (\])/, "$1x$2")
+					if (task.completed) {
+						lines[idx] = targetLine
+							.replace(/^(\s*(?:[-*+]|\d+[.)])\s+\[)[xX-](\])/, "$1 $2")
 							.replace(/(^|\s)✅\s*\d{4}-\d{2}-\d{2}\b/g, "$1")
 							.replace(/\s{2,}/g, " ")
-							.trimEnd() +
-						" ✅ " +
-						todayIsoLocal();
+							.trimEnd();
+					} else {
+						lines[idx] =
+							targetLine
+								.replace(/^(\s*(?:[-*+]|\d+[.)])\s+\[) (\])/, "$1x$2")
+								.replace(/(^|\s)✅\s*\d{4}-\d{2}-\d{2}\b/g, "$1")
+								.replace(/\s{2,}/g, " ")
+								.trimEnd() +
+							" ✅ " +
+							todayIsoLocal();
+					}
 					return lines.join(newline);
 				});
 			} else {

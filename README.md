@@ -57,7 +57,8 @@ Once approved in `obsidian-releases`, install directly from **Settings → Commu
 | **Append tomatoes to task** | Append a 🍅 to the selected task each time a focus session completes | Enabled |
 | **Auto pause after focus** | Pause the timer when a focus session completes instead of starting the break automatically | Disabled |
 | **Timer style** | Choose between `Circular` and `Digital` | `Circular` |
-| **Task filter** | Space- or comma-separated tags/keywords to filter vault tasks (blank for all open tasks) | `#task` |
+| **Use Obsidian tasks queries** | Interpret **Task filter** as an Obsidian Tasks query (`not done`, `due before tomorrow`, `sort by ...`, `group by ...`, `limit ...`, `explain`) | Disabled |
+| **Task filter** | Space- or comma-separated tags/keywords (or multi-line Obsidian Tasks query when enabled; blank for all tasks) | `#task` |
 | **Focus period length (minutes)** | Focus session duration (`1–240`) | `25` |
 | **Break period length (minutes)** | Break duration (`1–240`) | `5` |
 
