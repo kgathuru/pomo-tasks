@@ -56,6 +56,15 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 				},
 			},
 			{
+				name: "Show task list",
+				desc: "Display the filtered list of open tasks in the timer panel.",
+				control: {
+					type: "toggle",
+					key: "showTaskList",
+					defaultValue: false,
+				},
+			},
+			{
 				name: "Enable sounds",
 				desc: "Play a chime when a focus or break timer finishes.",
 				control: {
@@ -146,6 +155,8 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 				return this.plugin.settings.showModeTabs;
 			case "showCurrentTaskDetails":
 				return this.plugin.settings.showCurrentTaskDetails;
+			case "showTaskList":
+				return this.plugin.settings.showTaskList;
 			case "enableSounds":
 				return this.plugin.settings.enableSounds;
 			case "appendTomatoesToTask":
@@ -184,6 +195,11 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 				break;
 			case "showCurrentTaskDetails":
 				this.plugin.settings.showCurrentTaskDetails = Boolean(value);
+				await this.plugin.saveSettings();
+				this.plugin.refreshViews();
+				break;
+			case "showTaskList":
+				this.plugin.settings.showTaskList = Boolean(value);
 				await this.plugin.saveSettings();
 				this.plugin.refreshViews();
 				break;
@@ -290,6 +306,19 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 					.setValue(this.plugin.settings.showCurrentTaskDetails)
 					.onChange(async (value) => {
 						this.plugin.settings.showCurrentTaskDetails = value;
+						await this.plugin.saveSettings();
+						this.plugin.refreshViews();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName("Show task list")
+			.setDesc("Display the filtered list of open tasks in the timer panel.")
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.showTaskList)
+					.onChange(async (value) => {
+						this.plugin.settings.showTaskList = value;
 						await this.plugin.saveSettings();
 						this.plugin.refreshViews();
 					}),

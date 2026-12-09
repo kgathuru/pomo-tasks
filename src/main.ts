@@ -165,6 +165,7 @@ export default class PomoTasksPlugin extends Plugin {
 		this.settings.showModeTabs = this.settings.showModeTabs !== false;
 		this.settings.showCurrentTaskDetails =
 			this.settings.showCurrentTaskDetails !== false;
+		this.settings.showTaskList = this.settings.showTaskList === true;
 		this.settings.appendTomatoesToTask =
 			this.settings.appendTomatoesToTask !== false;
 		this.settings.autoPauseAfterFocus =
@@ -354,6 +355,24 @@ export default class PomoTasksPlugin extends Plugin {
 		this.trayController.rebuildMenu(this.settings.showInSystemMenu);
 	}
 
+	async startFocusOnTask(taskId: string): Promise<void> {
+		if (this.settings.enableSounds) {
+			unlockAudio();
+		}
+		this.settings.selectedTaskId = taskId || "";
+		await this.saveSettings();
+		if (this.mode !== "focus") {
+			this.switchMode("focus", true);
+			return;
+		}
+		if (!this.running) {
+			this.start();
+		}
+		this.refreshViews();
+		this.updateIndicators();
+		this.trayController.rebuildMenu(this.settings.showInSystemMenu);
+	}
+
 	async openTaskDocument(
 		task: PomoTaskItem,
 		newLeaf: PaneType | boolean = false,
@@ -481,46 +500,47 @@ export default class PomoTasksPlugin extends Plugin {
 	}
 
 	async markSelectedTaskDone(task: PomoTaskItem): Promise<void> {
-		if (task.kind !== "checkbox") return;
 		const file = this.app.vault.getAbstractFileByPath(task.path);
 		if (!(file instanceof TFile)) return;
 
-		await this.app.vault.process(file, (content) => {
-			const newline = content.includes("\r\n") ? "\r\n" : "\n";
-			const lines = content.split(/\r?\n/);
-			let idx = -1;
-			const lineAtIndex = lines[task.line];
-			if (
-				task.line >= 0 &&
-				lineAtIndex !== undefined &&
-				/^\s*[-*+]\s+\[ \]\s+/.test(lineAtIndex)
-			) {
-				idx = task.line;
-			} else {
-				idx = lines.findIndex((line) => {
-					const match = line.match(/^\s*[-*+]\s+\[ \]\s+(.+)$/);
-					return Boolean(match?.[1] && match[1].trim() === task.text);
+		try {
+			if (task.kind === "checkbox") {
+				await this.app.vault.process(file, (content) => {
+					const newline = content.includes("\r\n") ? "\r\n" : "\n";
+					const lines = content.split(/\r?\n/);
+					const idx = findOpenCheckboxLineIndex(lines, task.line, task.text);
+					const targetLine = idx !== -1 ? lines[idx] : undefined;
+					if (targetLine === undefined) return content;
+
+					lines[idx] =
+						targetLine
+							.replace(/^(\s*[-*+]\s+\[) (\])/, "$1x$2")
+							.replace(/(^|\s)✅\s*\d{4}-\d{2}-\d{2}\b/g, "$1")
+							.replace(/\s{2,}/g, " ")
+							.trimEnd() +
+						" ✅ " +
+						todayIsoLocal();
+					return lines.join(newline);
 				});
+			} else {
+				await this.app.fileManager.processFrontMatter(
+					file,
+					(fm: Record<string, unknown>) => {
+						fm["completed"] = true;
+						if (typeof fm["status"] === "string") {
+							fm["status"] = "done";
+						}
+					},
+				);
 			}
 
-			const targetLine = idx !== -1 ? lines[idx] : undefined;
-			if (targetLine === undefined) return content;
-
-			lines[idx] =
-				targetLine
-					.replace(/^(\s*[-*+]\s+\[) (\])/, "$1x$2")
-					.replace(/(^|\s)✅\s*\d{4}-\d{2}-\d{2}\b/g, "$1")
-					.replace(/\s{2,}/g, " ")
-					.trimEnd() +
-				" ✅ " +
-				todayIsoLocal();
-			return lines.join(newline);
-		});
-
-		await this.loadTasks();
-		this.refreshViews();
-		this.updateIndicators();
-		this.trayController.rebuildMenu(this.settings.showInSystemMenu);
+			await this.loadTasks();
+			this.refreshViews();
+			this.updateIndicators();
+			this.trayController.rebuildMenu(this.settings.showInSystemMenu);
+		} catch (err) {
+			console.error("Pomo Tasks: failed to mark task done", err);
+		}
 	}
 
 	syncSystemMenuVisibility(): void {

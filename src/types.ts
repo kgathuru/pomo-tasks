@@ -18,6 +18,7 @@ export interface PomoTasksSettings {
 	showInStatusBar: boolean;
 	showModeTabs: boolean;
 	showCurrentTaskDetails: boolean;
+	showTaskList: boolean;
 	enableSounds: boolean;
 	appendTomatoesToTask: boolean;
 	autoPauseAfterFocus: boolean;
@@ -33,6 +34,7 @@ export const DEFAULT_SETTINGS: PomoTasksSettings = {
 	showInStatusBar: true,
 	showModeTabs: true,
 	showCurrentTaskDetails: true,
+	showTaskList: false,
 	enableSounds: true,
 	appendTomatoesToTask: true,
 	autoPauseAfterFocus: false,

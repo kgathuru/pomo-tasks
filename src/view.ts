@@ -1,7 +1,7 @@
 import { ItemView, Keymap, Platform, WorkspaceLeaf } from "obsidian";
 import type PomoTasksPlugin from "./main";
 import { VIEW_TYPE_POMO_TASKS } from "./types";
-import { clampMinutes, createSvgEl, formatTime } from "./utils";
+import { clampMinutes, cleanTaskTitle, createSvgEl, formatTime } from "./utils";
 
 export class PomoTasksView extends ItemView {
 	private plugin: PomoTasksPlugin;
@@ -348,6 +348,21 @@ export class PomoTasksView extends ItemView {
 				})();
 			});
 
+			// Show task list toggle
+			const taskListRow = cfgCard.createDiv({ cls: "pomo-tasks-config-row" });
+			taskListRow.createSpan({ text: "Show task list" });
+			const taskListCheckbox = taskListRow.createEl("input", {
+				attr: { type: "checkbox" },
+			});
+			taskListCheckbox.checked = Boolean(plugin.settings.showTaskList);
+			taskListCheckbox.addEventListener("change", () => {
+				void (async () => {
+					plugin.settings.showTaskList = taskListCheckbox.checked;
+					await plugin.saveSettings();
+					this.render();
+				})();
+			});
+
 			// Enable sounds toggle
 			const soundRow = cfgCard.createDiv({ cls: "pomo-tasks-config-row" });
 			soundRow.createSpan({ text: "Enable sounds" });
@@ -475,6 +490,95 @@ export class PomoTasksView extends ItemView {
 					this.render();
 				})();
 			});
+		}
+
+		// Task List Section
+		if (plugin.settings.showTaskList) {
+			const listCard = container.createDiv({
+				cls: "pomo-tasks-card pomo-tasks-list-card",
+			});
+			listCard.createDiv({
+				cls: "pomo-tasks-section-title",
+				text: "Tasks (" + plugin.tasks.length + ")",
+			});
+
+			if (plugin.tasks.length === 0) {
+				listCard.createDiv({
+					cls: "pomo-tasks-list-empty",
+					text: "No matching tasks",
+				});
+			} else {
+				const listEl = listCard.createDiv({ cls: "pomo-tasks-list" });
+				for (const task of plugin.tasks) {
+					const isSelected = task.id === plugin.settings.selectedTaskId;
+					const isActiveFocus =
+						isSelected && plugin.mode === "focus" && plugin.running;
+					const itemEl = listEl.createDiv({
+						cls:
+							"pomo-tasks-list-item" + (isSelected ? " is-selected" : ""),
+					});
+
+					const checkboxEl = itemEl.createEl("input", {
+						cls: "task-list-item-checkbox pomo-tasks-list-checkbox",
+						attr: {
+							type: "checkbox",
+							"aria-label": "Mark task done",
+						},
+					});
+					checkboxEl.addEventListener("change", () => {
+						if (!checkboxEl.checked) return;
+						checkboxEl.disabled = true;
+						void plugin.markSelectedTaskDone(task);
+					});
+
+					const bodyEl = itemEl.createDiv({
+						cls: "pomo-tasks-list-body",
+						attr: {
+							role: "button",
+							tabindex: "0",
+							title: "Open task note",
+						},
+					});
+					bodyEl.createDiv({
+						cls: "pomo-tasks-list-text",
+						text: cleanTaskTitle(task.text) || task.text,
+					});
+					if (task.kind === "checkbox") {
+						bodyEl.createDiv({
+							cls: "pomo-tasks-list-source",
+							text: task.fileName,
+						});
+					}
+					bodyEl.addEventListener("click", (evt: MouseEvent) => {
+						void plugin.openTaskDocument(task, Keymap.isModEvent(evt));
+					});
+					bodyEl.addEventListener("auxclick", (evt: MouseEvent) => {
+						if (evt.button !== 1) return;
+						evt.preventDefault();
+						void plugin.openTaskDocument(task, Keymap.isModEvent(evt));
+					});
+					bodyEl.addEventListener("keydown", (evt: KeyboardEvent) => {
+						if (evt.key !== "Enter" && evt.key !== " ") return;
+						evt.preventDefault();
+						void plugin.openTaskDocument(task, Keymap.isModEvent(evt));
+					});
+
+					const playBtn = itemEl.createEl("button", {
+						cls:
+							"pomo-tasks-icon-btn pomo-tasks-play-btn" +
+							(isActiveFocus ? " is-active" : ""),
+						text: "▶",
+						attr: {
+							type: "button",
+							title: "Start focus timer on this task",
+							"aria-label": "Start focus timer on this task",
+						},
+					});
+					playBtn.addEventListener("click", () => {
+						void plugin.startFocusOnTask(task.id);
+					});
+				}
+			}
 		}
 	}
 

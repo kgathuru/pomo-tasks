@@ -52,6 +52,7 @@ Once approved in `obsidian-releases`, install directly from **Settings → Commu
 | **Show in status bar** | Show the countdown in Obsidian's bottom status bar (desktop only) | Enabled |
 | **Show mode tabs** | Display the **Focus** and **Break** mode tabs above the timer | Enabled |
 | **Show current task details** | Display the selected task below the task selector dropdown | Enabled |
+| **Show task list** | Display the filtered list of open tasks in the timer panel | Disabled |
 | **Enable sounds** | Play a Web Audio chime when focus or break finishes | Enabled |
 | **Append tomatoes to task** | Append a 🍅 to the selected task each time a focus session completes | Enabled |
 | **Auto pause after focus** | Pause the timer when a focus session completes instead of starting the break automatically | Disabled |
