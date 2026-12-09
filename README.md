@@ -18,6 +18,10 @@ A Pomodoro countdown timer panel for [Obsidian](https://obsidian.md) built aroun
 ![Break Mode](screenshots/break-mode.png)\
 *Settings*\
 ![Settings](screenshots/settings.png)\
+*Supports obsidian-tasks queries*\
+![Supports obsidian-tasks queries](screenshots/task-query.png)\
+*Optional tasks list*\
+![Optional tasks list](screenshots/task-list.png)\
 *Obsidian status bar*\
 ![Obsidian status bar](screenshots/obsidian-status-bar.png)\
 *MacOs menu bar - focus mode*\
