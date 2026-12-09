@@ -1,7 +1,7 @@
 {
 	"id": "pomo-tasks",
 	"name": "Pomo Tasks",
-	"version": "1.0.5",
+	"version": "1.0.6",
 	"minAppVersion": "1.7.2",
 	"description": "Pomodoro countdown timer panel for vault tasks with a macOS menu bar indicator.",
 	"author": "Kenneth Smith Gathuru",
