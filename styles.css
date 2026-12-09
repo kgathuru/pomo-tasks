@@ -127,12 +127,43 @@
   color: var(--text-muted);
 }
 
+.pomo-tasks-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .pomo-tasks-section-title {
   font-size: var(--font-ui-smaller);
   font-weight: 600;
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+
+.pomo-tasks-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pomo-tasks-close-btn:hover,
+.pomo-tasks-close-btn:focus-visible {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+  outline: none;
 }
 
 .pomo-tasks-select-row {
@@ -425,5 +456,12 @@
 .is-mobile .pomo-tasks-play-btn {
   min-height: 36px;
   min-width: 36px;
+  touch-action: manipulation;
+}
+
+.is-mobile .pomo-tasks-close-btn {
+  width: 32px;
+  height: 32px;
+  font-size: 18px;
   touch-action: manipulation;
 }

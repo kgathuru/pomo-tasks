@@ -286,9 +286,9 @@ export class PomoTasksView extends ItemView {
 			const cfgCard = container.createDiv({
 				cls: "pomo-tasks-card pomo-tasks-config",
 			});
-			cfgCard.createDiv({
-				cls: "pomo-tasks-section-title",
-				text: "Panel config",
+			this.createCardHeader(cfgCard, "Panel config", "Close panel config", () => {
+				this.configOpen = false;
+				this.render();
 			});
 
 			// Show in system menu toggle
@@ -546,10 +546,18 @@ export class PomoTasksView extends ItemView {
 			const listCard = container.createDiv({
 				cls: "pomo-tasks-card pomo-tasks-list-card",
 			});
-			listCard.createDiv({
-				cls: "pomo-tasks-section-title",
-				text: "Tasks (" + plugin.tasks.length + ")",
-			});
+			this.createCardHeader(
+				listCard,
+				"Tasks (" + plugin.tasks.length + ")",
+				"Hide task list",
+				() => {
+					void (async () => {
+						plugin.settings.showTaskList = false;
+						await plugin.saveSettings();
+						this.render();
+					})();
+				},
+			);
 
 			if (plugin.taskQueryExplanation) {
 				listCard.createDiv({
@@ -684,5 +692,28 @@ export class PomoTasksView extends ItemView {
 		if (this.statusLabelEl) {
 			this.statusLabelEl.setText(this.plugin.running ? "Running" : "Paused");
 		}
+	}
+
+	private createCardHeader(
+		card: HTMLElement,
+		titleText: string,
+		closeTitle: string,
+		onClose: () => void,
+	): void {
+		const header = card.createDiv({ cls: "pomo-tasks-section-header" });
+		header.createDiv({
+			cls: "pomo-tasks-section-title",
+			text: titleText,
+		});
+		const closeBtn = header.createEl("button", {
+			cls: "pomo-tasks-close-btn",
+			text: "×",
+			attr: {
+				type: "button",
+				title: closeTitle,
+				"aria-label": closeTitle,
+			},
+		});
+		closeBtn.addEventListener("click", onClose);
 	}
 }
