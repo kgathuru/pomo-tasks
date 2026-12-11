@@ -253,21 +253,3 @@ export function playChime(): void {
 		// AudioContext unavailable in some environments
 	}
 }
-
-export function createSvgEl<K extends keyof SVGElementTagNameMap>(
-	parent: Element | null,
-	tag: K,
-	attrs?: Record<string, string | number>,
-): SVGElementTagNameMap[K] {
-	const doc = parent?.ownerDocument ?? activeDocument;
-	const el = doc.createElementNS("http://www.w3.org/2000/svg", tag);
-	if (attrs) {
-		for (const [key, value] of Object.entries(attrs)) {
-			el.setAttribute(key, String(value));
-		}
-	}
-	if (parent) {
-		parent.appendChild(el);
-	}
-	return el;
-}

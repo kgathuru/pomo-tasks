@@ -1,7 +1,7 @@
 import { ItemView, Keymap, Platform, WorkspaceLeaf } from "obsidian";
 import type PomoTasksPlugin from "./main";
 import { VIEW_TYPE_POMO_TASKS } from "./types";
-import { clampMinutes, cleanTaskTitle, createSvgEl, formatTime } from "./utils";
+import { clampMinutes, cleanTaskTitle, formatTime } from "./utils";
 
 export class PomoTasksView extends ItemView {
 	private plugin: PomoTasksPlugin;
@@ -81,9 +81,9 @@ export class PomoTasksView extends ItemView {
 
 		if (plugin.settings.timerStyle === "circular") {
 			const circleWrap = card.createDiv({ cls: "pomo-tasks-circle-wrap" });
-			const svg = createSvgEl(circleWrap, "svg", {
-				class: "pomo-tasks-circle-svg",
-				viewBox: "0 0 220 220",
+			const svg = circleWrap.createSvg("svg", {
+				cls: "pomo-tasks-circle-svg",
+				attr: { viewBox: "0 0 220 220" },
 			});
 
 			const cx = 110;
@@ -93,31 +93,37 @@ export class PomoTasksView extends ItemView {
 				const angle = (t * 6 - 90) * (Math.PI / 180);
 				const rOuter = 103;
 				const rInner = isMajor ? 91 : 96;
-				createSvgEl(svg, "line", {
-					x1: (cx + Math.cos(angle) * rInner).toFixed(2),
-					y1: (cy + Math.sin(angle) * rInner).toFixed(2),
-					x2: (cx + Math.cos(angle) * rOuter).toFixed(2),
-					y2: (cy + Math.sin(angle) * rOuter).toFixed(2),
-					class: isMajor ? "pomo-tasks-tick-major" : "pomo-tasks-tick-minor",
+				svg.createSvg("line", {
+					cls: isMajor ? "pomo-tasks-tick-major" : "pomo-tasks-tick-minor",
+					attr: {
+						x1: (cx + Math.cos(angle) * rInner).toFixed(2),
+						y1: (cy + Math.sin(angle) * rInner).toFixed(2),
+						x2: (cx + Math.cos(angle) * rOuter).toFixed(2),
+						y2: (cy + Math.sin(angle) * rOuter).toFixed(2),
+					},
 				});
 			}
 
 			const ringRadius = 82;
 			this.circleCircumference = 2 * Math.PI * ringRadius;
-			createSvgEl(svg, "circle", {
-				cx,
-				cy,
-				r: ringRadius,
-				class: "pomo-tasks-ring-track",
+			svg.createSvg("circle", {
+				cls: "pomo-tasks-ring-track",
+				attr: {
+					cx,
+					cy,
+					r: ringRadius,
+				},
 			});
-			this.circleRingEl = createSvgEl(svg, "circle", {
-				cx,
-				cy,
-				r: ringRadius,
-				transform: "rotate(-90 110 110)",
-				"stroke-dasharray": this.circleCircumference.toFixed(2),
-				"stroke-dashoffset": this.circleCircumference.toFixed(2),
-				class: "pomo-tasks-ring-progress " + (isFocus ? "is-focus" : "is-break"),
+			this.circleRingEl = svg.createSvg("circle", {
+				cls: ["pomo-tasks-ring-progress", isFocus ? "is-focus" : "is-break"],
+				attr: {
+					cx,
+					cy,
+					r: ringRadius,
+					transform: "rotate(-90 110 110)",
+					"stroke-dasharray": this.circleCircumference.toFixed(2),
+					"stroke-dashoffset": this.circleCircumference.toFixed(2),
+				},
 			});
 
 			const center = circleWrap.createDiv({ cls: "pomo-tasks-circle-center" });

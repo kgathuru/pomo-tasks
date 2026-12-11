@@ -1,4 +1,11 @@
-import { App, Platform, PluginSettingTab, Setting, SettingDefinitionItem } from "obsidian";
+import {
+	App,
+	Platform,
+	PluginSettingTab,
+	requireApiVersion,
+	Setting,
+	SettingDefinitionItem,
+} from "obsidian";
 import type PomoTasksPlugin from "./main";
 import { clampMinutes } from "./utils";
 
@@ -250,7 +257,7 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 			case "useObsidianTasksQuery":
 				this.plugin.settings.useObsidianTasksQuery = Boolean(value);
 				await this.plugin.saveSettings();
-				if (typeof this.refreshDomState === "function") {
+				if (requireApiVersion("1.13.0")) {
 					this.refreshDomState();
 				}
 				await this.plugin.loadTasks();
@@ -287,6 +294,10 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 	}
 
 	display(): void {
+		this.renderLegacySettings();
+	}
+
+	private renderLegacySettings(): void {
 		const { containerEl } = this;
 		containerEl.empty();
 
@@ -433,7 +444,7 @@ export class PomoTasksSettingTab extends PluginSettingTab {
 						await this.plugin.loadTasks();
 						this.plugin.refreshViews();
 						this.plugin.updateIndicators();
-						this.display();
+						this.renderLegacySettings();
 					}),
 			);
 
