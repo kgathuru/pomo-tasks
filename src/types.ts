@@ -83,3 +83,7 @@ export interface ElectronRemoteLike {
 		createEmpty(): ElectronNativeImageLike;
 	};
 }
+
+export interface ObsidianTasksApiV1 {
+	executeToggleTaskDoneCommand(line: string, path: string): string;
+}

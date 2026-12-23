@@ -8,6 +8,7 @@ import {
 import { TrayController } from "./tray";
 import {
 	DEFAULT_SETTINGS,
+	ObsidianTasksApiV1,
 	PomoMode,
 	PomoTaskItem,
 	PomoTasksSettings,
@@ -24,10 +25,21 @@ import {
 	matchesFilter,
 	normalizeFilterTokens,
 	playChime,
+	processTasksApiToggleResult,
 	todayIsoLocal,
 	unlockAudio,
 } from "./utils";
 import { PomoTasksView } from "./view";
+
+interface AppWithPlugins {
+	plugins?: {
+		enabledPlugins?: Set<string>;
+		plugins?: Record<
+			string,
+			{ apiV1?: Partial<ObsidianTasksApiV1> } | undefined
+		>;
+	};
+}
 
 export default class PomoTasksPlugin extends Plugin {
 	settings!: PomoTasksSettings;
@@ -538,12 +550,29 @@ export default class PomoTasksPlugin extends Plugin {
 		}
 	}
 
+	private getObsidianTasksApi(): ObsidianTasksApiV1 | null {
+		const pluginManager = (this.app as unknown as AppWithPlugins).plugins;
+		if (!pluginManager) return null;
+		if (
+			pluginManager.enabledPlugins instanceof Set &&
+			!pluginManager.enabledPlugins.has("obsidian-tasks-plugin")
+		) {
+			return null;
+		}
+		const api = pluginManager.plugins?.["obsidian-tasks-plugin"]?.apiV1;
+		if (api && typeof api.executeToggleTaskDoneCommand === "function") {
+			return api as ObsidianTasksApiV1;
+		}
+		return null;
+	}
+
 	async markSelectedTaskDone(task: PomoTaskItem): Promise<void> {
 		const file = this.app.vault.getAbstractFileByPath(task.path);
 		if (!(file instanceof TFile)) return;
 
 		try {
 			if (task.kind === "checkbox") {
+				const tasksApi = this.getObsidianTasksApi();
 				await this.app.vault.process(file, (content) => {
 					const newline = content.includes("\r\n") ? "\r\n" : "\n";
 					const lines = content.split(/\r?\n/);
@@ -555,6 +584,25 @@ export default class PomoTasksPlugin extends Plugin {
 					);
 					const targetLine = idx !== -1 ? lines[idx] : undefined;
 					if (targetLine === undefined) return content;
+
+					if (tasksApi) {
+						try {
+							const toggled = tasksApi.executeToggleTaskDoneCommand(
+								targetLine,
+								task.path,
+							);
+							if (typeof toggled === "string") {
+								const replacementLines = processTasksApiToggleResult(
+									toggled,
+									Boolean(task.completed),
+								);
+								lines.splice(idx, 1, ...replacementLines);
+								return lines.join(newline);
+							}
+						} catch {
+							// Fall back to built-in toggle below
+						}
+					}
 
 					if (task.completed) {
 						lines[idx] = targetLine

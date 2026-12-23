@@ -167,6 +167,39 @@ export function appendTomatoToLine(line: string): string {
 	return suffix ? prefix + updatedText + " " + suffix : prefix + updatedText;
 }
 
+export function stripTomatoesFromLine(line: string): string {
+	const checkboxMatch = line.match(
+		/^(\s*(?:[-*+]|\d+[.)])\s+\[.\]\s+)(.*)$/,
+	);
+	if (!checkboxMatch?.[1] || checkboxMatch[2] === undefined) {
+		return line.replace(/🍅+/g, "").replace(/\s{2,}/g, " ").trimEnd();
+	}
+	const prefix = checkboxMatch[1];
+	const body = checkboxMatch[2]
+		.replace(/🍅+/g, "")
+		.replace(/\s{2,}/g, " ")
+		.trim();
+	return prefix + body;
+}
+
+export function processTasksApiToggleResult(
+	toggled: string,
+	wasCompleted: boolean,
+): string[] {
+	if (toggled.length === 0) {
+		return [];
+	}
+	const resultLines = toggled.split(/\r?\n/);
+	if (!wasCompleted && resultLines.length > 1) {
+		return resultLines.map((line) =>
+			/^\s*(?:[-*+]|\d+[.)])\s+\[ \]\s+/.test(line)
+				? stripTomatoesFromLine(line)
+				: line,
+		);
+	}
+	return resultLines;
+}
+
 interface WindowWithWebkitAudio extends Window {
 	webkitAudioContext?: typeof AudioContext;
 }
